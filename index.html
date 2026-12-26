@@ -1,0 +1,1915 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Minimal CAD Viewer — 極簡 3D 檢視器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cadBg: '#F3F4F6',
+            cadAccent: '#0F766E',
+            cadAccentSoft: '#E6F4F1',
+          },
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #F3F4F6;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input[type="range"].cad-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      background: #D1D5DB;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"].cad-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #0F766E;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].cad-slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #0F766E;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.35);
+      cursor: pointer;
+    }
+    /* 去背 PNG 預覽用極簡棋盤格底紋 */
+    .checkerboard-bg {
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
+        linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
+        linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    /* 分頁列隱藏捲軸但保留水平滑動 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-cadBg text-slate-800 select-none">
+
+  <!-- 頂部 eDrawings 風格多文件分頁列 -->
+  <header id="tab-bar" class="fixed top-0 left-0 right-0 z-30 h-9 bg-white/90 backdrop-blur-md border-b border-slate-200/90 flex items-center px-2 gap-1">
+    <div id="tabs-list" class="flex items-center gap-1 overflow-x-auto no-scrollbar flex-1 min-w-0 h-full py-1"></div>
+    <button id="btn-tab-add" title="開啟新檔案分頁" class="shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:text-cadAccent hover:bg-cadAccentSoft transition">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
+      </svg>
+    </button>
+  </header>
+
+  <!-- 3D 渲染畫布容器 -->
+  <div id="canvas-container" class="w-full h-full relative"></div>
+
+  <!-- 桌面拖曳上傳提示遮罩 -->
+  <div id="drop-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-cadAccent/10 backdrop-blur-[2px] border-2 border-dashed border-cadAccent m-3 rounded-2xl pointer-events-none transition-all">
+    <div class="bg-white/95 px-6 py-4 rounded-xl shadow-lg border border-cadAccent/20 flex items-center gap-3">
+      <svg class="w-6 h-6 text-cadAccent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+      </svg>
+      <span class="text-sm sm:text-base font-medium text-cadAccent">放開以載入 .STEP / .IGES 檔案</span>
+    </div>
+  </div>
+
+  <!-- 隱藏檔案輸入框 -->
+  <input type="file" id="file-input" accept=".step,.stp,.iges,.igs" class="hidden" />
+
+  <!-- 左側極簡浮動工具列 -->
+  <aside class="fixed top-12 left-3 sm:top-12 sm:left-4 z-20 flex flex-col gap-1.5 bg-white/85 backdrop-blur-md border border-slate-200/90 p-1.5 rounded-2xl shadow-sm">
+    <button id="btn-open" title="匯入 .STEP / .IGES" class="w-11 h-11 sm:w-10 sm:h-10 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition">
+      <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+      </svg>
+      <span class="text-[9px] font-medium mt-0.5 leading-none">開檔</span>
+    </button>
+
+    <div class="h-px bg-slate-200 mx-1.5 my-0.5"></div>
+
+    <!-- 單一按鈕循環切換：邊線 / 著色 / 線框 -->
+    <button id="btn-display-mode" title="切換顯示模式（邊線 / 著色 / 線框）" class="w-11 h-11 sm:w-10 sm:h-10 rounded-xl flex flex-col items-center justify-center bg-cadAccentSoft text-cadAccent border border-teal-200 transition">
+      <svg id="icon-display-mode" class="w-4 h-4 sm:w-[18px] sm:h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12" />
+      </svg>
+      <span id="label-display-mode" class="text-[9px] font-medium mt-0.5 leading-none">邊線</span>
+    </button>
+
+    <div class="h-px bg-slate-200 mx-1.5 my-0.5"></div>
+
+    <!-- 動態剖面 -->
+    <button id="btn-section" title="動態剖面" class="w-11 h-11 sm:w-10 sm:h-10 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 border border-transparent transition">
+      <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M4 7h4m-4 5h4m-4 5h4M16 7h4m-4 5h4m-4 5h4" />
+      </svg>
+      <span class="text-[9px] font-medium mt-0.5 leading-none">剖面</span>
+    </button>
+
+    <!-- 精準量測 -->
+    <button id="btn-measure" title="精準量測" class="w-11 h-11 sm:w-10 sm:h-10 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 border border-transparent transition">
+      <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M3 17v4h4M21 7h-4V3" />
+      </svg>
+      <span class="text-[9px] font-medium mt-0.5 leading-none">量測</span>
+    </button>
+
+    <div class="h-px bg-slate-200 mx-1.5 my-0.5"></div>
+
+    <!-- 重置置中 -->
+    <button id="btn-fit" title="重置視角置中" class="w-11 h-11 sm:w-10 sm:h-10 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 transition">
+      <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+      </svg>
+      <span class="text-[9px] font-medium mt-0.5 leading-none">置中</span>
+    </button>
+
+    <!-- 去背 PNG 匯出 -->
+    <button id="btn-shot" title="去背 PNG 匯出" class="w-11 h-11 sm:w-10 sm:h-10 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 transition">
+      <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+      </svg>
+      <span class="text-[9px] font-medium mt-0.5 leading-none">去背</span>
+    </button>
+  </aside>
+
+  <!-- 左下角彈出式零件樹（模型結構）面板 -->
+  <section id="parts-panel" class="fixed bottom-12 left-3 sm:bottom-14 sm:left-4 z-30 hidden w-56 max-h-[50vh] bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-lg flex-col overflow-hidden">
+    <div class="flex items-center justify-between px-3 py-2 border-b border-slate-100">
+      <span class="text-xs font-semibold text-slate-700">模型結構</span>
+      <div class="flex items-center gap-2">
+        <button id="btn-parts-show-all" class="text-[11px] font-medium text-cadAccent hover:underline">全部顯示</button>
+        <button id="btn-parts-clear-all" class="text-[11px] font-medium text-rose-500 hover:underline">清空</button>
+      </div>
+    </div>
+    <div id="parts-list" class="p-1.5 overflow-y-auto flex flex-col gap-0.5"></div>
+  </section>
+
+  <!-- 右上角視角快捷膠囊 + 立方體展開下拉選單 -->
+  <section class="fixed top-12 right-3 sm:top-12 sm:right-4 z-20 flex flex-col items-end gap-1.5">
+    <button id="btn-view-toggle" title="視角切換（目前：等角）" class="flex items-center gap-1 bg-white/85 hover:bg-white backdrop-blur-md border border-slate-200/90 px-2.5 py-1.5 rounded-xl shadow-sm transition">
+      <svg class="w-5 h-5 text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <!-- 立體立方體 -->
+        <path d="M5 10L10 6H19V15L14 19H5V10Z" fill="currentColor" fill-opacity="0.08"/>
+        <path d="M5 10H14V19M14 10L19 6"/>
+        <!-- 視角方向箭頭（頂面與右面） -->
+        <path d="M12 2.5V6.5M10.5 5L12 6.5L13.5 5"/>
+        <path d="M22.5 12.5H18.5M20 11L18.5 12.5L20 14"/>
+      </svg>
+      <svg id="view-chevron" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+      </svg>
+    </button>
+    <div id="view-dropdown" class="hidden bg-white/95 backdrop-blur-md border border-slate-200/90 p-2 rounded-2xl shadow-lg">
+      <div class="grid grid-cols-4 gap-1">
+        <!-- 第 1 排：空 / 頂 / 空 / 等角 -->
+        <div></div>
+        <button data-view="top" title="頂視圖" class="view-btn w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:text-cadAccent hover:bg-cadAccentSoft/60 active:bg-cadAccentSoft transition">
+          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+            <path d="M6 12L12 7H26L20 12H6Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
+            <path d="M6 12V25H20V12M20 25L26 20V7" />
+          </svg>
+        </button>
+        <div></div>
+        <button data-view="iso" title="等角視圖" class="view-btn w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-600 hover:border-cadAccent hover:bg-cadAccentSoft/60 active:bg-cadAccentSoft transition">
+          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+            <path d="M16 5L26 10.5L16 16L6 10.5L16 5Z" fill="#0F766E" fill-opacity="0.22"/>
+            <path d="M6 10.5V21.5L16 27V16L6 10.5Z" fill="#0F766E" fill-opacity="0.48"/>
+            <path d="M26 10.5V21.5L16 27V16L26 10.5Z" fill="#0F766E" fill-opacity="0.78"/>
+          </svg>
+        </button>
+
+        <!-- 第 2 排：左 / 前 / 右 / 後 -->
+        <button data-view="left" title="左視圖" class="view-btn w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:text-cadAccent hover:bg-cadAccentSoft/60 active:bg-cadAccentSoft transition">
+          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+            <path d="M6 12L12 7V20L6 25V12Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
+            <path d="M6 12H20V25H6M12 7H26V20H12M20 12L26 7M20 25L26 20"/>
+          </svg>
+        </button>
+        <button data-view="front" title="前視圖" class="view-btn w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:text-cadAccent hover:bg-cadAccentSoft/60 active:bg-cadAccentSoft transition">
+          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+            <path d="M6 12H20V25H6V12Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
+            <path d="M6 12L12 7H26L20 12M26 7V20L20 25"/>
+          </svg>
+        </button>
+        <button data-view="right" title="右視圖" class="view-btn w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:text-cadAccent hover:bg-cadAccentSoft/60 active:bg-cadAccentSoft transition">
+          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+            <path d="M20 12L26 7V20L20 25V12Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
+            <path d="M6 12H20V25H6V12ZM6 12L12 7H26M12 7V20"/>
+          </svg>
+        </button>
+        <button data-view="back" title="後視圖" class="view-btn w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:text-cadAccent hover:bg-cadAccentSoft/60 active:bg-cadAccentSoft transition">
+          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+            <path d="M12 7H26V20H12V7Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
+            <path d="M6 12H20V25H6V12ZM6 12L12 7M20 12L26 7M20 25L26 20M6 25L12 20"/>
+          </svg>
+        </button>
+
+        <!-- 第 3 排：空 / 底 / 空 / 空 -->
+        <div></div>
+        <button data-view="bottom" title="底視圖" class="view-btn w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:text-cadAccent hover:bg-cadAccentSoft/60 active:bg-cadAccentSoft transition">
+          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+            <path d="M6 25L12 20H26L20 25H6Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
+            <path d="M6 12H20V25M6 12V25M6 12L12 7H26V20M20 12L26 7"/>
+          </svg>
+        </button>
+        <div></div>
+        <div></div>
+      </div>
+      <div class="h-px bg-slate-200/90 my-1.5 mx-0.5"></div>
+      <div class="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-xl">
+        <button id="btn-proj-ortho" data-proj="ortho" class="proj-btn flex-1 px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white text-cadAccent shadow-sm transition">正交</button>
+        <button id="btn-proj-persp" data-proj="persp" class="proj-btn flex-1 px-2.5 py-1 text-[11px] font-medium rounded-lg text-slate-600 hover:text-slate-800 transition">透視</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 底部動態剖面控制條（極簡：軸向 + 反轉） -->
+  <section id="section-bar" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 hidden bg-white/90 backdrop-blur-md border border-slate-200/90 px-2.5 py-1.5 rounded-full shadow-md items-center gap-1.5">
+    <button data-axis="x" class="axis-btn px-2.5 py-1 text-xs font-medium rounded-full bg-cadAccent text-white border border-cadAccent transition">X</button>
+    <button data-axis="y" class="axis-btn px-2.5 py-1 text-xs font-medium rounded-full bg-white text-slate-700 border border-slate-200 hover:border-cadAccent transition">Y</button>
+    <button data-axis="z" class="axis-btn px-2.5 py-1 text-xs font-medium rounded-full bg-white text-slate-700 border border-slate-200 hover:border-cadAccent transition">Z</button>
+    <span class="h-4 w-px bg-slate-200 mx-0.5"></span>
+    <button id="btn-section-flip" title="反轉剖面方向" class="px-2.5 py-1 text-xs font-medium rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1 transition">
+      <span>⇄</span>
+      <span class="hidden sm:inline">反轉</span>
+    </button>
+    <span id="section-val" class="text-[11px] font-mono text-slate-500 pl-1 pr-1.5">0.0</span>
+  </section>
+
+  <!-- 底部量測資訊列 -->
+  <section id="measure-bar" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 hidden w-[calc(100%-1.5rem)] max-w-lg bg-white/95 backdrop-blur-md border border-teal-200 px-3.5 py-2.5 rounded-2xl shadow-lg flex-col gap-2">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl">
+        <button data-mtype="point" class="mtype-btn flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium rounded-lg bg-white text-cadAccent shadow-sm transition">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M7.8 16.2l8.4-8.4" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2 2"/></svg>
+          <span>點對點</span>
+        </button>
+        <button data-mtype="line" class="mtype-btn flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium rounded-lg text-slate-600 hover:text-slate-800 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 17L17 4M7 20L20 7"/></svg>
+          <span>線對線</span>
+        </button>
+        <button data-mtype="face" class="mtype-btn flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium rounded-lg text-slate-600 hover:text-slate-800 transition">
+          <svg class="w-3.5 h-3.5" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M4 8l8-4 8 4v8l-8 4-8-4V8z"/></svg>
+          <span>面對面</span>
+        </button>
+        <button data-mtype="diameter" class="mtype-btn flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium rounded-lg text-slate-600 hover:text-slate-800 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path stroke-linecap="round" d="M5 19L19 5"/></svg>
+          <span>孔徑</span>
+        </button>
+      </div>
+      <button id="btn-measure-clear" class="shrink-0 px-2.5 py-1.5 text-[11px] font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+        清除
+      </button>
+    </div>
+    <p id="measure-info" class="text-[11px] text-slate-600 px-1">
+      移動靠近端點／中點以吸附，點擊選取第 1 點
+    </p>
+  </section>
+
+  <!-- 左下角可點擊狀態列（點擊展開/收合零件樹） -->
+  <footer class="fixed bottom-3 left-3 sm:bottom-4 sm:left-4 z-20 max-w-[calc(100%-6.5rem)]">
+    <button id="btn-parts" title="點擊展開/收合模型結構" class="flex items-center gap-1.5 bg-white/85 hover:bg-white active:bg-cadAccentSoft backdrop-blur-md border border-slate-200/90 hover:border-cadAccent px-3 py-1.5 rounded-xl shadow-sm transition max-w-full">
+      <p id="status-text" class="text-[11px] sm:text-xs text-slate-600 truncate">
+        目前模型：簡易機構示意零件（3 個實體）
+      </p>
+      <svg id="parts-chevron" class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+      </svg>
+    </button>
+  </footer>
+
+  <!-- 右下角 3D 座標軸指示器（X/Y/Z 參照） -->
+  <div id="triad-container" class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-10 w-20 h-20 sm:w-24 sm:h-24 pointer-events-none"></div>
+
+  <!-- 去背 PNG 預覽彈窗 -->
+  <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
+    <div id="export-modal-card" class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+        <span class="text-sm font-semibold text-slate-800">去背 PNG 預覽</span>
+        <button id="btn-export-close" class="px-2.5 py-1 text-xs font-medium rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition">關閉</button>
+      </div>
+      <div class="p-4 bg-slate-50 flex flex-col items-center gap-2.5">
+        <div class="w-full checkerboard-bg rounded-xl border border-slate-200/90 p-2 flex items-center justify-center max-h-[55vh] overflow-hidden">
+          <img id="export-preview-img" alt="去背 PNG 預覽" class="max-w-full max-h-[50vh] object-contain" />
+        </div>
+        <p class="text-[11px] text-slate-500">手機可長按圖片儲存影像</p>
+      </div>
+      <div class="px-4 py-3 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button id="btn-export-download" class="w-full sm:w-auto px-4 py-2 text-xs font-medium rounded-xl bg-cadAccent text-white hover:bg-teal-800 active:scale-[0.99] transition shadow-sm">
+          下載 cad-transparent.png
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 載入訊息 Toast -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-800/90 text-white text-xs px-4 py-2 rounded-full shadow-lg pointer-events-none transition-opacity"></div>
+
+  <!-- Three.js 與 occt-import-js -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/occt-import-js@0.0.22/dist/occt-import-js.js"></script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const container = document.getElementById('canvas-container');
+    const statusText = document.getElementById('status-text');
+    const sectionBar = document.getElementById('section-bar');
+    const sectionVal = document.getElementById('section-val');
+    const btnSectionFlip = document.getElementById('btn-section-flip');
+    const measureBar = document.getElementById('measure-bar');
+    const measureInfo = document.getElementById('measure-info');
+    const btnMeasure = document.getElementById('btn-measure');
+    const btnMeasureClear = document.getElementById('btn-measure-clear');
+    const btnParts = document.getElementById('btn-parts');
+    const partsPanel = document.getElementById('parts-panel');
+    const partsList = document.getElementById('parts-list');
+    const partsChevron = document.getElementById('parts-chevron');
+    const btnPartsShowAll = document.getElementById('btn-parts-show-all');
+    const btnPartsClearAll = document.getElementById('btn-parts-clear-all');
+    const tabsList = document.getElementById('tabs-list');
+    const btnTabAdd = document.getElementById('btn-tab-add');
+    const dropOverlay = document.getElementById('drop-overlay');
+    const fileInput = document.getElementById('file-input');
+    const toastEl = document.getElementById('toast');
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2400);
+    }
+
+    // 1. 場景與渲染器初始化
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xF3F4F6);
+
+    const initAspect = container.clientWidth / container.clientHeight;
+    const perspectiveCamera = new THREE.PerspectiveCamera(35, initAspect, 0.1, 20000);
+    perspectiveCamera.position.set(140, 105, 165);
+
+    const orthoCamera = new THREE.OrthographicCamera(-100 * initAspect, 100 * initAspect, 100, -100, 0.1, 20000);
+    orthoCamera.position.copy(perspectiveCamera.position);
+
+    let isOrtho = true;
+    let activeCamera = orthoCamera;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setClearColor(0xF3F4F6, 1);
+    renderer.localClippingEnabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(activeCamera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.rotateSpeed = 0.85;
+    controls.zoomSpeed = 0.9;
+    controls.panSpeed = 0.8;
+
+    function updateOrthoFrustum(frustumHeight) {
+      const aspect = (container.clientWidth / container.clientHeight) || 1;
+      orthoCamera.left = (-frustumHeight * aspect) / 2;
+      orthoCamera.right = (frustumHeight * aspect) / 2;
+      orthoCamera.top = frustumHeight / 2;
+      orthoCamera.bottom = -frustumHeight / 2;
+      orthoCamera.updateProjectionMatrix();
+    }
+
+    function setProjectionMode(nextIsOrtho) {
+      if (isOrtho === nextIsOrtho) return;
+      const prevCam = activeCamera;
+      const target = controls.target.clone();
+      const dist = prevCam.position.distanceTo(target) || 1;
+      const fovRad = THREE.MathUtils.degToRad(perspectiveCamera.fov);
+
+      if (nextIsOrtho) {
+        const frustumHeight = 2 * dist * Math.tan(fovRad / 2);
+        orthoCamera.position.copy(prevCam.position);
+        orthoCamera.quaternion.copy(prevCam.quaternion);
+        orthoCamera.up.copy(prevCam.up);
+        orthoCamera.near = prevCam.near;
+        orthoCamera.far = prevCam.far;
+        orthoCamera.zoom = 1;
+        updateOrthoFrustum(frustumHeight);
+        activeCamera = orthoCamera;
+      } else {
+        const currentFrustumHeight = (orthoCamera.top - orthoCamera.bottom) / (orthoCamera.zoom || 1);
+        const newDist = Math.max(0.5, currentFrustumHeight / (2 * Math.tan(fovRad / 2)));
+        const dir = prevCam.position.clone().sub(target).normalize();
+        perspectiveCamera.position.copy(target).addScaledVector(dir, newDist);
+        perspectiveCamera.quaternion.copy(prevCam.quaternion);
+        perspectiveCamera.up.copy(prevCam.up);
+        perspectiveCamera.near = prevCam.near;
+        perspectiveCamera.far = prevCam.far;
+        perspectiveCamera.updateProjectionMatrix();
+        activeCamera = perspectiveCamera;
+      }
+
+      isOrtho = nextIsOrtho;
+      controls.object = activeCamera;
+      controls.target.copy(target);
+      controls.update();
+
+      document.querySelectorAll('.proj-btn').forEach(b => {
+        const active = (b.dataset.proj === 'ortho') === isOrtho;
+        b.classList.toggle('bg-white', active);
+        b.classList.toggle('text-cadAccent', active);
+        b.classList.toggle('shadow-sm', active);
+        b.classList.toggle('text-slate-600', !active);
+      });
+
+      showToast(isOrtho ? '已切換為：正交（平行投影）' : '已切換為：透視（遠近投影）');
+    }
+
+    // 燈光與參考格線
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.95);
+    hemiLight.position.set(0, 200, 0);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    dirLight.position.set(160, 220, 140);
+    scene.add(dirLight);
+
+    const backLight = new THREE.DirectionalLight(0xe2e8f0, 0.45);
+    backLight.position.set(-140, -100, -160);
+    scene.add(backLight);
+
+    const gridHelper = new THREE.GridHelper(320, 32, 0xcbd5e1, 0xe2e8f0);
+    gridHelper.material.transparent = true;
+    gridHelper.material.opacity = 0.65;
+    scene.add(gridHelper);
+
+    // 右下角 3D 座標軸指示器（X/Y/Z Triad）
+    const triadContainer = document.getElementById('triad-container');
+    const triadScene = new THREE.Scene();
+    const triadCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+    const triadRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    triadRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    triadRenderer.setSize(triadContainer.clientWidth || 80, triadContainer.clientHeight || 80);
+    triadContainer.appendChild(triadRenderer.domElement);
+
+    function createAxisLabel(text, color) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(32, 32, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = 'bold 30px Inter, sans-serif';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 32, 33);
+      const texture = new THREE.CanvasTexture(canvas);
+      const spriteMat = new THREE.SpriteMaterial({ map: texture, depthTest: false });
+      const sprite = new THREE.Sprite(spriteMat);
+      sprite.scale.set(0.65, 0.65, 1);
+      return sprite;
+    }
+
+    const triadGroup = new THREE.Group();
+    const axisLen = 1.6;
+    const triadAxes = [
+      { dir: new THREE.Vector3(1, 0, 0), hex: 0xEF4444, color: '#EF4444', label: 'X' },
+      { dir: new THREE.Vector3(0, 1, 0), hex: 0x10B981, color: '#10B981', label: 'Y' },
+      { dir: new THREE.Vector3(0, 0, 1), hex: 0x3B82F6, color: '#3B82F6', label: 'Z' }
+    ];
+    triadAxes.forEach(({ dir, hex, color, label }) => {
+      const geom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), dir.clone().multiplyScalar(axisLen)]);
+      const line = new THREE.Line(geom, new THREE.LineBasicMaterial({ color: hex }));
+      triadGroup.add(line);
+      const sp = createAxisLabel(label, color);
+      sp.position.copy(dir.clone().multiplyScalar(axisLen + 0.35));
+      triadGroup.add(sp);
+    });
+    const triadOrigin = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0x475569 })
+    );
+    triadGroup.add(triadOrigin);
+    triadScene.add(triadGroup);
+
+    // 多分頁文件狀態管理
+    const tabs = [];
+    let activeTabId = null;
+    let tabSeq = 1;
+    let modelGroup = new THREE.Group();
+    scene.add(modelGroup);
+
+    const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 10000);
+    let currentAxis = 'x';
+    let sectionEnabled = false;
+    let sectionFlipped = false;
+    let sectionPos = 0;
+    let isDraggingSection = false;
+    const sectionDragPlane = new THREE.Plane();
+    const sectionDragStartPoint = new THREE.Vector3();
+    let sectionDragStartPos = 0;
+
+    // 3D 半透明切割參考面與外框
+    const sectionVisualGroup = new THREE.Group();
+    sectionVisualGroup.visible = false;
+    scene.add(sectionVisualGroup);
+
+    const sectionPlaneMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({
+        color: 0x14B8A6,
+        transparent: true,
+        opacity: 0.14,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    sectionPlaneMesh.name = 'section-drag-plane';
+    const sectionBorder = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)),
+      new THREE.LineBasicMaterial({ color: 0x0F766E, transparent: true, opacity: 0.85 })
+    );
+    sectionPlaneMesh.add(sectionBorder);
+    sectionVisualGroup.add(sectionPlaneMesh);
+
+    const arrowConeGeom = new THREE.ConeGeometry(1, 2.4, 12);
+    const arrowMat = new THREE.MeshBasicMaterial({ color: 0x0F766E });
+    const arrowPos = new THREE.Mesh(arrowConeGeom, arrowMat);
+    const arrowNeg = new THREE.Mesh(arrowConeGeom, arrowMat);
+    arrowNeg.rotation.x = Math.PI;
+    sectionVisualGroup.add(arrowPos, arrowNeg);
+
+    let displayMode = 'shaded-edge';
+    let modelBounds = new THREE.Box3();
+    let occtInstance = null;
+    let isShowingDemo = true;
+
+    // 量測狀態
+    let measureEnabled = false;
+    let measureType = 'point';
+    let measurePoints = [];
+    let measureLines = [];
+    let measureFaces = [];
+    const measureGroup = new THREE.Group();
+    scene.add(measureGroup);
+    const hoverGroup = new THREE.Group();
+    scene.add(hoverGroup);
+    let currentSnapTarget = null;
+    const raycaster = new THREE.Raycaster();
+    raycaster.params.Line.threshold = 4;
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    function getActiveTab() {
+      return tabs.find(t => t.id === activeTabId) || null;
+    }
+
+    function disposeGroup(group) {
+      while (group.children.length > 0) {
+        const obj = group.children[0];
+        obj.traverse(child => {
+          if (child.geometry) child.geometry.dispose();
+          if (child.material) {
+            if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+            else child.material.dispose();
+          }
+        });
+        group.remove(obj);
+      }
+    }
+
+    function clearModel() {
+      clearHover();
+      clearMeasurements();
+      disposeGroup(modelGroup);
+      modelBounds.makeEmpty();
+    }
+
+    function addEdgeLines(mesh, thresholdAngle = 25) {
+      const edgesGeom = new THREE.EdgesGeometry(mesh.geometry, thresholdAngle);
+      const edgesMat = new THREE.LineBasicMaterial({
+        color: 0x334155,
+        transparent: true,
+        opacity: 0.72,
+        clippingPlanes: sectionEnabled ? [clipPlane] : []
+      });
+      const edges = new THREE.LineSegments(edgesGeom, edgesMat);
+      edges.name = 'edge-lines';
+      mesh.add(edges);
+    }
+
+    function applyDisplayMode() {
+      const planes = sectionEnabled ? [clipPlane] : [];
+      modelGroup.traverse(obj => {
+        if (obj.isMesh && obj.material) {
+          obj.material.wireframe = (displayMode === 'wireframe');
+          obj.material.clippingPlanes = planes;
+          obj.material.needsUpdate = true;
+        }
+        if (obj.name === 'edge-lines') {
+          obj.visible = (displayMode === 'shaded-edge');
+          if (obj.material) {
+            obj.material.clippingPlanes = planes;
+            obj.material.needsUpdate = true;
+          }
+        }
+      });
+    }
+
+    function saveCurrentTabCamera() {
+      const tab = getActiveTab();
+      if (!tab) return;
+      tab.cameraPos = activeCamera.position.clone();
+      tab.cameraTarget = controls.target.clone();
+      tab.projectionMode = isOrtho ? 'ortho' : 'persp';
+    }
+
+    function renderTabs() {
+      if (!tabsList) return;
+      tabsList.innerHTML = '';
+      tabs.forEach(tab => {
+        const isActive = tab.id === activeTabId;
+        const tabEl = document.createElement('div');
+        tabEl.className = `group shrink-0 flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-[11px] font-medium cursor-pointer transition max-w-[200px] ${
+          isActive
+            ? 'bg-cadAccentSoft text-cadAccent border-teal-200 shadow-sm'
+            : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:bg-slate-100 hover:text-slate-800'
+        }`;
+
+        tabEl.innerHTML = `
+          <svg class="w-3.5 h-3.5 shrink-0 ${isActive ? 'text-cadAccent' : 'text-slate-400'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+            <path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z"/>
+            <path d="M12 12L20 7.5M12 12V21M12 12L4 7.5"/>
+          </svg>
+          <span class="truncate">${tab.name}</span>
+          <button class="tab-close ml-0.5 w-4 h-4 rounded flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-black/5 transition shrink-0" title="關閉分頁">×</button>
+        `;
+
+        tabEl.addEventListener('click', () => switchTab(tab.id));
+        tabEl.querySelector('.tab-close').addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeTab(tab.id);
+        });
+        tabsList.appendChild(tabEl);
+      });
+    }
+
+    function switchTab(id) {
+      if (activeTabId === id) return;
+      saveCurrentTabCamera();
+      clearHover();
+      clearMeasurements();
+
+      const prevTab = getActiveTab();
+      if (prevTab && prevTab.group) prevTab.group.visible = false;
+
+      activeTabId = id;
+      const nextTab = getActiveTab();
+      if (!nextTab) {
+        modelGroup = new THREE.Group();
+        modelBounds.makeEmpty();
+        sectionVisualGroup.visible = false;
+        refreshPartsList();
+        renderTabs();
+        statusText.textContent = '目前模型：無（請點擊 + 或「開檔」載入）';
+        return;
+      }
+
+      modelGroup = nextTab.group;
+      modelGroup.visible = true;
+      isShowingDemo = !!nextTab.isDemo;
+
+      if (nextTab.projectionMode) {
+        setProjectionMode(nextTab.projectionMode === 'ortho');
+      }
+
+      modelBounds.setFromObject(modelGroup);
+      if (nextTab.cameraPos && nextTab.cameraTarget) {
+        activeCamera.position.copy(nextTab.cameraPos);
+        controls.target.copy(nextTab.cameraTarget);
+        controls.update();
+      } else {
+        fitView();
+      }
+
+      applyDisplayMode();
+      updateClipPlane();
+      refreshPartsList();
+      renderTabs();
+      const count = nextTab.parts.length;
+      statusText.textContent = `目前模型：${nextTab.name}（${count} 個實體）`;
+    }
+
+    function closeTab(id) {
+      const idx = tabs.findIndex(t => t.id === id);
+      if (idx === -1) return;
+      const targetTab = tabs[idx];
+      disposeGroup(targetTab.group);
+      scene.remove(targetTab.group);
+      tabs.splice(idx, 1);
+
+      if (activeTabId === id) {
+        const nextTab = tabs[idx] || tabs[idx - 1] || null;
+        activeTabId = null;
+        if (nextTab) {
+          switchTab(nextTab.id);
+        } else {
+          modelGroup = new THREE.Group();
+          modelBounds.makeEmpty();
+          sectionVisualGroup.visible = false;
+          refreshPartsList();
+          renderTabs();
+          statusText.textContent = '目前模型：無（請點擊 + 或「開檔」載入）';
+        }
+      } else {
+        renderTabs();
+      }
+      showToast(`已關閉：${targetTab.name}`);
+    }
+
+    function createDemoPart() {
+      const group = new THREE.Group();
+      scene.add(group);
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xb0b8c4,
+        metalness: 0.25,
+        roughness: 0.45,
+        side: THREE.DoubleSide,
+        clippingPlanes: sectionEnabled ? [clipPlane] : []
+      });
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(100, 16, 60), mat);
+      base.userData.partName = '底板 (Base)';
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(100, 46, 16), mat.clone());
+      wall.position.set(0, 31, -22);
+      wall.userData.partName = '立牆 (Wall)';
+      const boss = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 12, 32), mat.clone());
+      boss.position.set(0, 14, 10);
+      boss.userData.partName = '圓柱凸台 (Boss)';
+
+      const parts = [];
+      [base, wall, boss].forEach(mesh => {
+        addEdgeLines(mesh, 25);
+        group.add(mesh);
+        parts.push({
+          name: mesh.userData.partName,
+          mesh,
+          visible: true,
+          color: `#${mesh.material.color.getHexString()}`
+        });
+      });
+
+      const demoTab = {
+        id: `tab-${tabSeq++}`,
+        name: '示意零件_L型支架',
+        group,
+        parts,
+        cameraPos: null,
+        cameraTarget: null,
+        projectionMode: 'ortho',
+        isDemo: true
+      };
+      tabs.push(demoTab);
+      modelGroup = group;
+      activeTabId = demoTab.id;
+      isShowingDemo = true;
+
+      fitView();
+      demoTab.cameraPos = activeCamera.position.clone();
+      demoTab.cameraTarget = controls.target.clone();
+      applyDisplayMode();
+      refreshPartsList();
+      renderTabs();
+      statusText.textContent = `目前模型：${demoTab.name}（${parts.length} 個實體）`;
+    }
+
+    function refreshPartsList() {
+      if (!partsList) return;
+      partsList.innerHTML = '';
+      const tab = getActiveTab();
+      const parts = tab ? tab.parts : [];
+      parts.forEach((part, idx) => {
+        const obj = part.mesh;
+        const name = part.name || `零件 ${idx + 1}`;
+        const colorHex = part.color || '#94a3b8';
+
+        const row = document.createElement('button');
+        row.className = 'w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left hover:bg-slate-100 transition';
+        const syncStyle = () => {
+          row.classList.toggle('opacity-45', !obj.visible);
+          const eye = row.querySelector('.part-eye');
+          if (eye) {
+            eye.innerHTML = obj.visible
+              ? '<svg class="w-3.5 h-3.5 text-cadAccent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>'
+              : '<svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>';
+          }
+        };
+
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0 border border-black/10" style="background:${colorHex}"></span>
+            <span class="text-[11px] font-medium text-slate-700 truncate">${name}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="part-eye"></span>
+            <span class="part-del px-1 text-slate-300 hover:text-rose-500 text-xs leading-none" title="移除此實體">×</span>
+          </div>
+        `;
+        syncStyle();
+
+        row.addEventListener('click', () => {
+          obj.visible = !obj.visible;
+          part.visible = obj.visible;
+          syncStyle();
+        });
+
+        row.querySelector('.part-del').addEventListener('click', (e) => {
+          e.stopPropagation();
+          modelGroup.remove(obj);
+          if (obj.geometry) obj.geometry.dispose();
+          if (tab) tab.parts.splice(idx, 1);
+          refreshPartsList();
+          const count = tab ? tab.parts.length : 0;
+          statusText.textContent = count > 0 ? `目前模型：${tab.name}（${count} 個實體）` : '目前模型：無';
+          showToast('已移除該實體');
+        });
+
+        partsList.appendChild(row);
+      });
+    }
+
+    function fitView() {
+      modelBounds.setFromObject(modelGroup);
+      if (modelBounds.isEmpty()) return;
+      const center = modelBounds.getCenter(new THREE.Vector3());
+      const size = modelBounds.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z) || 100;
+      const fov = perspectiveCamera.fov * (Math.PI / 180);
+      const dist = (maxDim / (2 * Math.tan(fov / 2))) * 1.55;
+
+      controls.target.copy(center);
+      const offsetDir = new THREE.Vector3(0.78, 0.58, 0.85).normalize();
+      const nearVal = Math.max(0.05, maxDim / 5000);
+      const farVal = Math.max(5000, maxDim * 100);
+
+      perspectiveCamera.position.copy(center).addScaledVector(offsetDir, dist);
+      perspectiveCamera.near = nearVal;
+      perspectiveCamera.far = farVal;
+      perspectiveCamera.updateProjectionMatrix();
+
+      const frustumHeight = 2 * dist * Math.tan(fov / 2);
+      orthoCamera.position.copy(perspectiveCamera.position);
+      orthoCamera.near = nearVal;
+      orthoCamera.far = farVal;
+      orthoCamera.zoom = 1;
+      updateOrthoFrustum(frustumHeight);
+
+      controls.object = activeCamera;
+      controls.update();
+
+      gridHelper.position.y = modelBounds.min.y;
+      updateClipPlane();
+    }
+
+    function setCameraView(viewKey) {
+      if (modelBounds.isEmpty()) return;
+      const center = modelBounds.getCenter(new THREE.Vector3());
+      const size = modelBounds.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z) || 100;
+      const dist = maxDim * 2.1;
+
+      const dirs = {
+        top:    new THREE.Vector3(0, 1, 0.001),
+        bottom: new THREE.Vector3(0, -1, 0.001),
+        front:  new THREE.Vector3(0, 0, 1),
+        right:  new THREE.Vector3(1, 0, 0),
+        back:   new THREE.Vector3(0, 0, -1),
+        left:   new THREE.Vector3(-1, 0, 0),
+        iso:    new THREE.Vector3(0.75, 0.6, 0.85).normalize()
+      };
+      const dir = dirs[viewKey] || dirs.iso;
+      controls.target.copy(center);
+      activeCamera.position.copy(center).addScaledVector(dir, dist);
+      activeCamera.lookAt(center);
+      controls.update();
+    }
+
+    function updateClipPlane() {
+      if (!sectionEnabled || modelBounds.isEmpty()) {
+        clipPlane.constant = 10000;
+        sectionVisualGroup.visible = false;
+        return;
+      }
+
+      const center = modelBounds.getCenter(new THREE.Vector3());
+      const size = modelBounds.getSize(new THREE.Vector3());
+      const min = modelBounds.min[currentAxis];
+      const max = modelBounds.max[currentAxis];
+      sectionPos = Math.min(max + 2, Math.max(min - 2, sectionPos));
+
+      const sign = sectionFlipped ? 1 : -1;
+      const normal = new THREE.Vector3(
+        currentAxis === 'x' ? sign : 0,
+        currentAxis === 'y' ? sign : 0,
+        currentAxis === 'z' ? sign : 0
+      );
+      const planePoint = center.clone();
+      planePoint[currentAxis] = sectionPos;
+      clipPlane.setFromNormalAndCoplanarPoint(normal, planePoint);
+
+      sectionVisualGroup.visible = true;
+      sectionVisualGroup.position.copy(planePoint);
+      const pad = Math.max(size.x, size.y, size.z) * 0.25 + 16;
+      const maxDim = Math.max(size.x, size.y, size.z) || 100;
+
+      if (currentAxis === 'x') {
+        sectionVisualGroup.rotation.set(0, Math.PI / 2, 0);
+        sectionPlaneMesh.scale.set(size.z + pad, size.y + pad, 1);
+      } else if (currentAxis === 'y') {
+        sectionVisualGroup.rotation.set(Math.PI / 2, 0, 0);
+        sectionPlaneMesh.scale.set(size.x + pad, size.z + pad, 1);
+      } else {
+        sectionVisualGroup.rotation.set(0, 0, 0);
+        sectionPlaneMesh.scale.set(size.x + pad, size.y + pad, 1);
+      }
+
+      const aScale = Math.max(maxDim * 0.032, 2.2);
+      const offset = aScale * 2.2;
+      arrowPos.scale.setScalar(aScale);
+      arrowPos.rotation.set(Math.PI / 2, 0, 0);
+      arrowPos.position.set(0, 0, offset);
+
+      arrowNeg.scale.setScalar(aScale);
+      arrowNeg.rotation.set(-Math.PI / 2, 0, 0);
+      arrowNeg.position.set(0, 0, -offset);
+
+      if (sectionVal) sectionVal.textContent = `${sectionPos.toFixed(1)}`;
+    }
+
+    function createLabelSprite(text) {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.font = '600 28px Inter, Noto Sans TC, sans-serif';
+      const padX = 20;
+      const width = Math.ceil(ctx.measureText(text).width) + padX * 2;
+      const height = 48;
+      canvas.width = width;
+      canvas.height = height;
+
+      ctx.fillStyle = 'rgba(15, 118, 110, 0.94)';
+      ctx.beginPath();
+      ctx.roundRect(0, 0, width, height, 12);
+      ctx.fill();
+
+      ctx.font = '600 28px Inter, Noto Sans TC, sans-serif';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, width / 2, height / 2 + 1);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      const material = new THREE.SpriteMaterial({ map: texture, depthTest: false });
+      const sprite = new THREE.Sprite(material);
+      const size = modelBounds.isEmpty() ? new THREE.Vector3(100, 100, 100) : modelBounds.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z) || 100;
+      const scaleH = maxDim * 0.085;
+      sprite.scale.set(scaleH * (width / height), scaleH, 1);
+      sprite.renderOrder = 999;
+      return sprite;
+    }
+
+    function createDimensionLine(p1, p2, maxDim) {
+      const group = new THREE.Group();
+      const dir = p2.clone().sub(p1);
+      const len = dir.length();
+      if (len < 0.001) return group;
+
+      const unitDir = dir.clone().normalize();
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x0F766E, depthTest: false });
+      const lineGeom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+      const line = new THREE.Line(lineGeom, lineMat);
+      line.renderOrder = 996;
+      group.add(line);
+
+      const arrowLen = Math.min(Math.max(maxDim * 0.032, 1.8), len * 0.35);
+      const arrowRadius = arrowLen * 0.32;
+      const coneGeom = new THREE.ConeGeometry(arrowRadius, arrowLen, 12);
+      const coneMat = new THREE.MeshBasicMaterial({ color: 0x0F766E, depthTest: false });
+
+      const arrow1 = new THREE.Mesh(coneGeom, coneMat);
+      arrow1.position.copy(p1).addScaledVector(unitDir, arrowLen * 0.5);
+      arrow1.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), unitDir.clone().negate());
+      arrow1.renderOrder = 997;
+      group.add(arrow1);
+
+      const arrow2 = new THREE.Mesh(coneGeom, coneMat);
+      arrow2.position.copy(p2).addScaledVector(unitDir, -arrowLen * 0.5);
+      arrow2.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), unitDir);
+      arrow2.renderOrder = 997;
+      group.add(arrow2);
+
+      return group;
+    }
+
+    function createCoplanarFaceHighlight(mesh, hitPoint, worldNormal) {
+      const geom = mesh.geometry;
+      const posAttr = geom.attributes.position;
+      if (!posAttr) return null;
+      const indexAttr = geom.index;
+      const triCount = indexAttr ? indexAttr.count / 3 : posAttr.count / 3;
+      const v0 = new THREE.Vector3();
+      const v1 = new THREE.Vector3();
+      const v2 = new THREE.Vector3();
+      const e1 = new THREE.Vector3();
+      const e2 = new THREE.Vector3();
+      const triNormal = new THREE.Vector3();
+      const planeD = -worldNormal.dot(hitPoint);
+      const positions = [];
+
+      for (let i = 0; i < triCount; i++) {
+        const a = indexAttr ? indexAttr.getX(i * 3) : i * 3;
+        const b = indexAttr ? indexAttr.getX(i * 3 + 1) : i * 3 + 1;
+        const c = indexAttr ? indexAttr.getX(i * 3 + 2) : i * 3 + 2;
+
+        v0.fromBufferAttribute(posAttr, a).applyMatrix4(mesh.matrixWorld);
+        v1.fromBufferAttribute(posAttr, b).applyMatrix4(mesh.matrixWorld);
+        v2.fromBufferAttribute(posAttr, c).applyMatrix4(mesh.matrixWorld);
+
+        e1.subVectors(v1, v0);
+        e2.subVectors(v2, v0);
+        triNormal.crossVectors(e1, e2).normalize();
+
+        if (Math.abs(triNormal.dot(worldNormal)) > 0.995) {
+          const dist = Math.abs(worldNormal.dot(v0) + planeD);
+          if (dist < 0.25) {
+            positions.push(
+              v0.x + worldNormal.x * 0.08, v0.y + worldNormal.y * 0.08, v0.z + worldNormal.z * 0.08,
+              v1.x + worldNormal.x * 0.08, v1.y + worldNormal.y * 0.08, v1.z + worldNormal.z * 0.08,
+              v2.x + worldNormal.x * 0.08, v2.y + worldNormal.y * 0.08, v2.z + worldNormal.z * 0.08
+            );
+          }
+        }
+      }
+
+      if (positions.length === 0) return null;
+      const hiGeom = new THREE.BufferGeometry();
+      hiGeom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      const hiMat = new THREE.MeshBasicMaterial({
+        color: 0x0F766E,
+        transparent: true,
+        opacity: 0.35,
+        side: THREE.DoubleSide,
+        depthTest: false
+      });
+      const hiMesh = new THREE.Mesh(hiGeom, hiMat);
+      hiMesh.renderOrder = 994;
+      return hiMesh;
+    }
+
+    function addMeasurePoint(point) {
+      if (measurePoints.length >= 2) clearMeasurements();
+      measurePoints.push(point.clone());
+
+      const size = modelBounds.isEmpty() ? new THREE.Vector3(100, 100, 100) : modelBounds.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z) || 100;
+      const r = Math.max(maxDim * 0.015, 0.9);
+
+      const dot = new THREE.Mesh(
+        new THREE.SphereGeometry(r, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0x0F766E, depthTest: false })
+      );
+      dot.position.copy(point);
+      dot.renderOrder = 998;
+      measureGroup.add(dot);
+
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(r * 1.15, r * 1.55, 24),
+        new THREE.MeshBasicMaterial({ color: 0xFFFFFF, side: THREE.DoubleSide, depthTest: false })
+      );
+      ring.position.copy(point);
+      ring.quaternion.copy(activeCamera.quaternion);
+      ring.renderOrder = 997;
+      measureGroup.add(ring);
+
+      if (measurePoints.length === 1) {
+        measureInfo.textContent = '已選取第 1 點，請點擊第 2 個量測點';
+      } else {
+        const [p1, p2] = measurePoints;
+        const dist = p1.distanceTo(p2);
+        const dx = Math.abs(p2.x - p1.x);
+        const dy = Math.abs(p2.y - p1.y);
+        const dz = Math.abs(p2.z - p1.z);
+
+        const dimLine = createDimensionLine(p1, p2, maxDim);
+        measureGroup.add(dimLine);
+
+        const mid = p1.clone().add(p2).multiplyScalar(0.5);
+        const sprite = createLabelSprite(`${dist.toFixed(2)} mm`);
+        sprite.position.copy(mid).add(new THREE.Vector3(0, maxDim * 0.06, 0));
+        measureGroup.add(sprite);
+
+        measureInfo.textContent = `距離: ${dist.toFixed(2)} mm｜ΔX:${dx.toFixed(1)} ΔY:${dy.toFixed(1)} ΔZ:${dz.toFixed(1)}`;
+      }
+    }
+
+    function addMeasureLine(seg) {
+      if (measureLines.length >= 2) clearMeasurements();
+      measureLines.push(seg);
+
+      const size = modelBounds.isEmpty() ? new THREE.Vector3(100, 100, 100) : modelBounds.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z) || 100;
+      const tubeRadius = Math.max(maxDim * 0.007, 0.5);
+      const dir = seg.end.clone().sub(seg.start);
+      const cyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(tubeRadius, tubeRadius, dir.length(), 10),
+        new THREE.MeshBasicMaterial({ color: 0x0F766E, depthTest: false })
+      );
+      cyl.position.copy(seg.start).addScaledVector(dir, 0.5);
+      cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      cyl.renderOrder = 996;
+      measureGroup.add(cyl);
+
+      if (measureLines.length === 1) {
+        measureInfo.textContent = '已選取第 1 條線，請點擊第 2 條邊線';
+      } else {
+        const [l1, l2] = measureLines;
+        const m1 = l1.start.clone().add(l1.end).multiplyScalar(0.5);
+        const m2 = l2.start.clone().add(l2.end).multiplyScalar(0.5);
+        const d1 = l1.end.clone().sub(l1.start).normalize();
+        const d2 = l2.end.clone().sub(l2.start).normalize();
+        const dot = Math.min(1, Math.max(-1, Math.abs(d1.dot(d2))));
+        const angleDeg = THREE.MathUtils.radToDeg(Math.acos(dot));
+        const dist = m1.distanceTo(m2);
+
+        const dimLine = createDimensionLine(m1, m2, maxDim);
+        measureGroup.add(dimLine);
+
+        const sprite = createLabelSprite(angleDeg < 1 ? `${dist.toFixed(2)} mm` : `${angleDeg.toFixed(1)}°`);
+        sprite.position.copy(m1.clone().add(m2).multiplyScalar(0.5)).add(new THREE.Vector3(0, maxDim * 0.06, 0));
+        measureGroup.add(sprite);
+
+        measureInfo.textContent = angleDeg < 1
+          ? `平行線間距: ${dist.toFixed(2)} mm`
+          : `兩線夾角: ${angleDeg.toFixed(1)}°（中心距 ${dist.toFixed(2)} mm）`;
+      }
+    }
+
+    function addMeasureFace(mesh, point, normal) {
+      if (measureFaces.length >= 2) clearMeasurements();
+      measureFaces.push({ point: point.clone(), normal: normal.clone() });
+
+      const hiMesh = createCoplanarFaceHighlight(mesh, point, normal);
+      if (hiMesh) measureGroup.add(hiMesh);
+
+      if (measureFaces.length === 1) {
+        measureInfo.textContent = '已選取第 1 個面，請點擊第 2 個平面';
+      } else {
+        const [f1, f2] = measureFaces;
+        const dot = Math.min(1, Math.max(-1, Math.abs(f1.normal.dot(f2.normal))));
+        const angleDeg = THREE.MathUtils.radToDeg(Math.acos(dot));
+        const signedDist = f2.point.clone().sub(f1.point).dot(f1.normal);
+        const dist = Math.abs(signedDist);
+
+        const size = modelBounds.isEmpty() ? new THREE.Vector3(100, 100, 100) : modelBounds.getSize(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z) || 100;
+
+        const p2Proj = f2.point.clone().addScaledVector(f1.normal, -signedDist);
+        const dimLine = createDimensionLine(p2Proj, f2.point, maxDim);
+        measureGroup.add(dimLine);
+
+        const mid = p2Proj.clone().add(f2.point).multiplyScalar(0.5);
+        const sprite = createLabelSprite(angleDeg < 1 ? `${dist.toFixed(2)} mm` : `${angleDeg.toFixed(1)}°`);
+        sprite.position.copy(mid).add(new THREE.Vector3(0, maxDim * 0.06, 0));
+        measureGroup.add(sprite);
+
+        measureInfo.textContent = angleDeg < 1
+          ? `平行面間距: ${dist.toFixed(2)} mm`
+          : `兩面夾角: ${angleDeg.toFixed(1)}°（垂直距 ${dist.toFixed(2)} mm）`;
+      }
+    }
+
+    function clearMeasurements() {
+      measurePoints = [];
+      measureLines = [];
+      measureFaces = [];
+      while (measureGroup.children.length > 0) {
+        const child = measureGroup.children[0];
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (child.material.map) child.material.map.dispose();
+          child.material.dispose();
+        }
+        measureGroup.remove(child);
+      }
+      if (measureInfo) {
+        const hints = {
+          point: '移動靠近端點／中點以吸附，點擊選取第 1 點',
+          line: '移動至邊線上預覽，點擊選取第 1 條線',
+          face: '移動至平面上預覽，點擊選取第 1 個面',
+          diameter: '移動至圓孔或圓柱面上，點擊量測外徑／孔徑（Ø）'
+        };
+        measureInfo.textContent = hints[measureType] || hints.point;
+      }
+    }
+
+    function detectCylinderDiameter(mesh, hitPoint, worldNormal) {
+      const geom = mesh.geometry;
+      const posAttr = geom.attributes.position;
+      if (!posAttr) return null;
+
+      if (geom.type === 'CylinderGeometry' && geom.parameters) {
+        const r = Math.max(geom.parameters.radiusTop, geom.parameters.radiusBottom);
+        const center = new THREE.Vector3().setFromMatrixPosition(mesh.matrixWorld);
+        const localAxis = new THREE.Vector3(0, 1, 0).transformDirection(mesh.matrixWorld).normalize();
+        const proj = hitPoint.clone().sub(center).dot(localAxis);
+        const ringCenter = center.clone().addScaledVector(localAxis, proj);
+        return { center: ringCenter, radius: r, axis: localAxis };
+      }
+
+      const indexAttr = geom.index;
+      const triCount = indexAttr ? indexAttr.count / 3 : posAttr.count / 3;
+      const v = new THREE.Vector3();
+      const ringPts = [];
+      const planeTol = 1.5;
+
+      for (let i = 0; i < Math.min(triCount * 3, posAttr.count); i += 3) {
+        v.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
+        if (Math.abs(v.y - hitPoint.y) < planeTol) {
+          ringPts.push(v.clone());
+        }
+      }
+
+      if (ringPts.length < 3) return null;
+      const p1 = ringPts[0];
+      let p2 = p1;
+      let maxD = 0;
+      for (const p of ringPts) {
+        const d = p.distanceTo(p1);
+        if (d > maxD) { maxD = d; p2 = p; }
+      }
+      let p3 = p1;
+      maxD = 0;
+      for (const p of ringPts) {
+        const d = Math.min(p.distanceTo(p1), p.distanceTo(p2));
+        if (d > maxD) { maxD = d; p3 = p; }
+      }
+      const x1 = p1.x, z1 = p1.z, x2 = p2.x, z2 = p2.z, x3 = p3.x, z3 = p3.z;
+      const denom = 2 * (x1 * (z2 - z3) + x2 * (z3 - z1) + x3 * (z1 - z2));
+      if (Math.abs(denom) < 1e-4) return null;
+      const cx = ((x1 * x1 + z1 * z1) * (z2 - z3) + (x2 * x2 + z2 * z2) * (z3 - z1) + (x3 * x3 + z3 * z3) * (z1 - z2)) / denom;
+      const cz = ((x1 * x1 + z1 * z1) * (x3 - x2) + (x2 * x2 + z2 * z2) * (x1 - x3) + (x3 * x3 + z3 * z3) * (x2 - x1)) / denom;
+      const r = Math.hypot(x1 - cx, z1 - cz);
+      if (!isFinite(r) || r <= 0.1 || r > 5000) return null;
+
+      return {
+        center: new THREE.Vector3(cx, hitPoint.y, cz),
+        radius: r,
+        axis: new THREE.Vector3(0, 1, 0)
+      };
+    }
+
+    function addMeasureDiameter(circle) {
+      clearMeasurements();
+      const { center, radius, axis } = circle;
+      const diameter = radius * 2;
+      const size = modelBounds.isEmpty() ? new THREE.Vector3(100, 100, 100) : modelBounds.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z) || 100;
+
+      const ringGeom = new THREE.TorusGeometry(radius, Math.max(maxDim * 0.006, 0.45), 12, 48);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x0F766E, depthTest: false });
+      const ring = new THREE.Mesh(ringGeom, ringMat);
+      ring.position.copy(center);
+      ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
+      ring.renderOrder = 996;
+      measureGroup.add(ring);
+
+      const ref = Math.abs(axis.x) < 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+      const radial = new THREE.Vector3().crossVectors(axis, ref).normalize();
+      const p1 = center.clone().addScaledVector(radial, -radius);
+      const p2 = center.clone().addScaledVector(radial, radius);
+      measureGroup.add(createDimensionLine(p1, p2, maxDim));
+
+      const sprite = createLabelSprite(`Ø ${diameter.toFixed(2)} mm`);
+      sprite.position.copy(center).addScaledVector(axis, maxDim * 0.07);
+      measureGroup.add(sprite);
+
+      measureInfo.textContent = `外徑 / 孔徑: Ø ${diameter.toFixed(2)} mm（半徑 R ${radius.toFixed(2)} mm）`;
+      measurePoints.push(center.clone());
+    }
+
+    function clearHover() {
+      currentSnapTarget = null;
+      while (hoverGroup.children.length > 0) {
+        const child = hoverGroup.children[0];
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) child.material.dispose();
+        hoverGroup.remove(child);
+      }
+    }
+
+    function findNearestSnapPoint(hitPoint) {
+      const size = modelBounds.isEmpty() ? new THREE.Vector3(100, 100, 100) : modelBounds.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z) || 100;
+      const snapThreshold = maxDim * 0.14;
+      let bestPoint = null;
+      let bestDist = snapThreshold;
+      let bestType = '點';
+
+      const v0 = new THREE.Vector3();
+      const v1 = new THREE.Vector3();
+      const mid = new THREE.Vector3();
+
+      modelGroup.traverse(obj => {
+        if (obj.name !== 'edge-lines' || !obj.visible) return;
+        const pos = obj.geometry.attributes.position;
+        if (!pos) return;
+        for (let i = 0; i < pos.count; i += 2) {
+          v0.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+          v1.fromBufferAttribute(pos, i + 1).applyMatrix4(obj.matrixWorld);
+          mid.copy(v0).add(v1).multiplyScalar(0.5);
+
+          const d0 = v0.distanceTo(hitPoint);
+          if (d0 < bestDist) { bestDist = d0; bestPoint = v0.clone(); bestType = '端點'; }
+          const d1 = v1.distanceTo(hitPoint);
+          if (d1 < bestDist) { bestDist = d1; bestPoint = v1.clone(); bestType = '端點'; }
+          const dm = mid.distanceTo(hitPoint);
+          if (dm < bestDist) { bestDist = dm; bestPoint = mid.clone(); bestType = '中點'; }
+        }
+      });
+
+      return bestPoint ? { point: bestPoint, type: bestType } : null;
+    }
+
+    function updateHoverPreview(clientX, clientY) {
+      clearHover();
+      if (!measureEnabled) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, activeCamera);
+
+      const size = modelBounds.isEmpty() ? new THREE.Vector3(100, 100, 100) : modelBounds.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z) || 100;
+
+      if (measureType === 'line') {
+        const edgeObjects = [];
+        modelGroup.traverse(obj => { if (obj.name === 'edge-lines' && obj.visible) edgeObjects.push(obj); });
+        const hits = raycaster.intersectObjects(edgeObjects, false);
+        if (hits.length > 0 && hits[0].index !== undefined) {
+          const hit = hits[0];
+          const posAttr = hit.object.geometry.attributes.position;
+          const idx = hit.index % 2 === 0 ? hit.index : hit.index - 1;
+          if (idx + 1 < posAttr.count) {
+            const start = new THREE.Vector3().fromBufferAttribute(posAttr, idx).applyMatrix4(hit.object.matrixWorld);
+            const end = new THREE.Vector3().fromBufferAttribute(posAttr, idx + 1).applyMatrix4(hit.object.matrixWorld);
+            const lineGeom = new THREE.BufferGeometry().setFromPoints([start, end]);
+            const previewLine = new THREE.Line(lineGeom, new THREE.LineBasicMaterial({ color: 0x14B8A6, depthTest: false }));
+            previewLine.renderOrder = 995;
+            hoverGroup.add(previewLine);
+            currentSnapTarget = { type: 'line', start, end };
+          }
+        }
+        return;
+      }
+
+      const meshes = [];
+      modelGroup.traverse(obj => { if (obj.isMesh && obj.visible) meshes.push(obj); });
+      const hits = raycaster.intersectObjects(meshes, false);
+      if (hits.length === 0) return;
+
+      const hit = hits[0];
+      if (measureType === 'point') {
+        const snap = findNearestSnapPoint(hit.point);
+        const targetPt = snap ? snap.point : hit.point;
+        const r = Math.max(maxDim * 0.016, 1.0);
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(r * 0.9, r * 1.45, 24),
+          new THREE.MeshBasicMaterial({ color: 0x14B8A6, side: THREE.DoubleSide, depthTest: false })
+        );
+        ring.position.copy(targetPt);
+        ring.quaternion.copy(activeCamera.quaternion);
+        ring.renderOrder = 999;
+        hoverGroup.add(ring);
+        currentSnapTarget = { type: 'point', point: targetPt, snapType: snap ? snap.type : '表面' };
+      } else if (measureType === 'face' && hit.face) {
+        const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
+        const hiMesh = createCoplanarFaceHighlight(hit.object, hit.point, normal);
+        if (hiMesh) {
+          hiMesh.material.opacity = 0.22;
+          hoverGroup.add(hiMesh);
+        }
+        currentSnapTarget = { type: 'face', mesh: hit.object, point: hit.point, normal };
+      } else if (measureType === 'diameter' && hit.face) {
+        const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
+        const circle = detectCylinderDiameter(hit.object, hit.point, normal);
+        if (circle) {
+          const ringGeom = new THREE.TorusGeometry(circle.radius, Math.max(maxDim * 0.005, 0.4), 10, 40);
+          const ring = new THREE.Mesh(ringGeom, new THREE.MeshBasicMaterial({ color: 0x14B8A6, transparent: true, opacity: 0.75, depthTest: false }));
+          ring.position.copy(circle.center);
+          ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), circle.axis);
+          ring.renderOrder = 995;
+          hoverGroup.add(ring);
+          currentSnapTarget = { type: 'diameter', circle };
+        }
+      }
+    }
+
+    // 畫布互動事件：剖面拖曳 + 量測選點
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      if (sectionEnabled && !measureEnabled && sectionVisualGroup.visible) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, activeCamera);
+        const hits = raycaster.intersectObject(sectionPlaneMesh, false);
+        if (hits.length > 0) {
+          isDraggingSection = true;
+          controls.enabled = false;
+          const axisNormal = new THREE.Vector3(
+            currentAxis === 'x' ? 1 : 0,
+            currentAxis === 'y' ? 1 : 0,
+            currentAxis === 'z' ? 1 : 0
+          );
+          const camDir = new THREE.Vector3();
+          activeCamera.getWorldDirection(camDir);
+          const dragNormal = camDir.clone().sub(axisNormal.clone().multiplyScalar(camDir.dot(axisNormal))).normalize();
+          if (dragNormal.lengthSq() < 0.001) dragNormal.copy(camDir);
+          sectionDragPlane.setFromNormalAndCoplanarPoint(dragNormal, hits[0].point);
+          sectionDragStartPoint.copy(hits[0].point);
+          sectionDragStartPos = sectionPos;
+        }
+      }
+    });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (isDraggingSection) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, activeCamera);
+        const intersectPt = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(sectionDragPlane, intersectPt)) {
+          const delta = intersectPt.sub(sectionDragStartPoint);
+          sectionPos = sectionDragStartPos + delta[currentAxis];
+          updateClipPlane();
+        }
+        return;
+      }
+      if (measureEnabled) {
+        updateHoverPreview(e.clientX, e.clientY);
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (isDraggingSection) {
+        isDraggingSection = false;
+        controls.enabled = true;
+        return;
+      }
+      if (!measureEnabled) return;
+      const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (moveDist > 6) return; // 視為旋轉/平移操作，不觸發量測
+
+      updateHoverPreview(e.clientX, e.clientY);
+      if (!currentSnapTarget) return;
+
+      if (currentSnapTarget.type === 'point') {
+        addMeasurePoint(currentSnapTarget.point);
+      } else if (currentSnapTarget.type === 'line') {
+        addMeasureLine({ start: currentSnapTarget.start, end: currentSnapTarget.end });
+      } else if (currentSnapTarget.type === 'face') {
+        addMeasureFace(currentSnapTarget.mesh, currentSnapTarget.point, currentSnapTarget.normal);
+      } else if (currentSnapTarget.type === 'diameter') {
+        addMeasureDiameter(currentSnapTarget.circle);
+      }
+    });
+
+    // 桌面拖曳上傳 .STEP / .IGES
+    window.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.remove('hidden');
+      dropOverlay.classList.add('flex');
+    });
+    window.addEventListener('dragleave', (e) => {
+      if (e.relatedTarget === null) {
+        dropOverlay.classList.add('hidden');
+        dropOverlay.classList.remove('flex');
+      }
+    });
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.add('hidden');
+      dropOverlay.classList.remove('flex');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+        loadCadFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    // 解析 .STEP / .IGES（建立新分頁，保留既有所有分頁）
+    async function loadCadFile(file) {
+      statusText.textContent = `正在解析：${file.name} ...`;
+      showToast(`正在解析 ${file.name} ...`);
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      try {
+        if (!occtInstance) occtInstance = await occtimportjs();
+        const arrayBuffer = await file.arrayBuffer();
+        const fileBuffer = new Uint8Array(arrayBuffer);
+        const isIges = /\.(iges|igs)$/i.test(file.name);
+        const params = {
+          linearUnit: 'millimeter',
+          linearDeflectionType: 'bounding_box_ratio',
+          linearDeflection: 0.002,
+          angularDeflection: 0.35
+        };
+        const result = isIges
+          ? occtInstance.ReadIgesFile(fileBuffer, params)
+          : occtInstance.ReadStepFile(fileBuffer, params);
+
+        if (!result || !result.meshes || result.meshes.length === 0) {
+          throw new Error('檔案中找不到可用的 3D 實體幾何');
+        }
+
+        saveCurrentTabCamera();
+        const prevTab = getActiveTab();
+        if (prevTab && prevTab.group) prevTab.group.visible = false;
+
+        const newGroup = new THREE.Group();
+        scene.add(newGroup);
+        const skipEdges = result.meshes.length > 60;
+        const parts = [];
+
+        let partIdx = 1;
+        for (const meshData of result.meshes) {
+          const geometry = new THREE.BufferGeometry();
+          geometry.setAttribute('position', new THREE.Float32BufferAttribute(meshData.attributes.position.array, 3));
+          if (meshData.attributes.normal) {
+            geometry.setAttribute('normal', new THREE.Float32BufferAttribute(meshData.attributes.normal.array, 3));
+          }
+          geometry.setIndex(new THREE.BufferAttribute(Uint32Array.from(meshData.index.array), 1));
+
+          const color = meshData.color
+            ? new THREE.Color(meshData.color[0], meshData.color[1], meshData.color[2])
+            : new THREE.Color(0xb6bec9);
+
+          const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+            color, metalness: 0.22, roughness: 0.45, side: THREE.DoubleSide
+          }));
+          mesh.userData.partName = meshData.name || `${file.name} #${partIdx}`;
+          partIdx++;
+          if (!skipEdges) addEdgeLines(mesh, 25);
+          newGroup.add(mesh);
+          parts.push({
+            name: mesh.userData.partName,
+            mesh,
+            visible: true,
+            color: `#${color.getHexString()}`
+          });
+        }
+
+        const newTab = {
+          id: `tab-${tabSeq++}`,
+          name: file.name,
+          group: newGroup,
+          parts,
+          cameraPos: null,
+          cameraTarget: null,
+          projectionMode: isOrtho ? 'ortho' : 'persp',
+          isDemo: false
+        };
+        tabs.push(newTab);
+        modelGroup = newGroup;
+        activeTabId = newTab.id;
+        isShowingDemo = false;
+
+        clearHover();
+        clearMeasurements();
+        fitView();
+        newTab.cameraPos = activeCamera.position.clone();
+        newTab.cameraTarget = controls.target.clone();
+        applyDisplayMode();
+        refreshPartsList();
+        renderTabs();
+        statusText.textContent = `目前模型：${file.name}（${parts.length} 個實體）`;
+        showToast(skipEdges
+          ? `已開啟 ${file.name}（${parts.length} 個實體，已自動略過邊線以維持流暢）`
+          : `已開啟新分頁：${file.name}（${parts.length} 個實體）`);
+      } catch (err) {
+        statusText.textContent = `解析失敗：${err.message}`;
+        showToast(`解析失敗：${err.message}`);
+      }
+    }
+
+    // UI 事件綁定
+    document.getElementById('btn-open').addEventListener('click', () => fileInput.click());
+    btnTabAdd.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) loadCadFile(e.target.files[0]);
+      fileInput.value = '';
+    });
+
+    const displayModes = [
+      { id: 'shaded-edge', label: '邊線' },
+      { id: 'shaded', label: '著色' },
+      { id: 'wireframe', label: '線框' }
+    ];
+    let modeIndex = 0;
+    const btnDisplayMode = document.getElementById('btn-display-mode');
+    const labelDisplayMode = document.getElementById('label-display-mode');
+    btnDisplayMode.addEventListener('click', () => {
+      modeIndex = (modeIndex + 1) % displayModes.length;
+      const next = displayModes[modeIndex];
+      displayMode = next.id;
+      labelDisplayMode.textContent = next.label;
+      applyDisplayMode();
+      showToast(`顯示模式：${next.label}`);
+    });
+
+    const btnSection = document.getElementById('btn-section');
+    btnSection.addEventListener('click', () => {
+      sectionEnabled = !sectionEnabled;
+      btnSection.classList.toggle('bg-cadAccentSoft', sectionEnabled);
+      btnSection.classList.toggle('text-cadAccent', sectionEnabled);
+      btnSection.classList.toggle('border-teal-200', sectionEnabled);
+      btnSection.classList.toggle('text-slate-700', !sectionEnabled);
+      btnSection.classList.toggle('border-transparent', !sectionEnabled);
+      sectionBar.classList.toggle('hidden', !sectionEnabled);
+      sectionBar.classList.toggle('flex', sectionEnabled);
+      if (sectionEnabled) {
+        if (!modelBounds.isEmpty()) {
+          sectionPos = modelBounds.getCenter(new THREE.Vector3())[currentAxis];
+        }
+        if (measureEnabled) {
+          measureEnabled = false;
+          btnMeasure.classList.remove('bg-cadAccentSoft', 'text-cadAccent', 'border-teal-200');
+          btnMeasure.classList.add('text-slate-700', 'border-transparent');
+          measureBar.classList.add('hidden');
+          measureBar.classList.remove('flex');
+          clearHover();
+          clearMeasurements();
+        }
+        showToast('按住 3D 切割面即可前後拖曳');
+      }
+      updateClipPlane();
+      applyDisplayMode();
+    });
+
+    document.querySelectorAll('.axis-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentAxis = btn.dataset.axis;
+        document.querySelectorAll('.axis-btn').forEach(b => {
+          b.classList.remove('bg-cadAccent', 'text-white', 'border-cadAccent');
+          b.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
+        });
+        btn.classList.add('bg-cadAccent', 'text-white', 'border-cadAccent');
+        btn.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
+        if (!modelBounds.isEmpty()) {
+          sectionPos = modelBounds.getCenter(new THREE.Vector3())[currentAxis];
+        }
+        updateClipPlane();
+      });
+    });
+
+    btnSectionFlip.addEventListener('click', () => {
+      sectionFlipped = !sectionFlipped;
+      updateClipPlane();
+      showToast(sectionFlipped ? '已反轉剖面方向' : '已恢復剖面方向');
+    });
+
+    btnMeasure.addEventListener('click', () => {
+      measureEnabled = !measureEnabled;
+      btnMeasure.classList.toggle('bg-cadAccentSoft', measureEnabled);
+      btnMeasure.classList.toggle('text-cadAccent', measureEnabled);
+      btnMeasure.classList.toggle('border-teal-200', measureEnabled);
+      btnMeasure.classList.toggle('text-slate-700', !measureEnabled);
+      btnMeasure.classList.toggle('border-transparent', !measureEnabled);
+      measureBar.classList.toggle('hidden', !measureEnabled);
+      measureBar.classList.toggle('flex', measureEnabled);
+      if (measureEnabled && sectionEnabled) {
+        sectionBar.classList.add('hidden');
+        sectionBar.classList.remove('flex');
+      }
+      if (measureEnabled) {
+        showToast('量測模式已開啟');
+      } else {
+        clearHover();
+        clearMeasurements();
+      }
+    });
+
+    document.querySelectorAll('.mtype-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        measureType = btn.dataset.mtype;
+        document.querySelectorAll('.mtype-btn').forEach(b => {
+          b.classList.remove('bg-white', 'text-cadAccent', 'shadow-sm');
+          b.classList.add('text-slate-600');
+        });
+        btn.classList.add('bg-white', 'text-cadAccent', 'shadow-sm');
+        btn.classList.remove('text-slate-600');
+        clearHover();
+        clearMeasurements();
+      });
+    });
+
+    btnMeasureClear.addEventListener('click', () => {
+      clearMeasurements();
+      showToast('已清除量測標記');
+    });
+
+    // 零件樹面板開關與全部顯示
+    let partsOpen = false;
+    function setPartsPanelOpen(open) {
+      partsOpen = open;
+      btnParts.classList.toggle('bg-cadAccentSoft', partsOpen);
+      btnParts.classList.toggle('border-teal-200', partsOpen);
+      partsPanel.classList.toggle('hidden', !partsOpen);
+      partsPanel.classList.toggle('flex', partsOpen);
+      if (partsChevron) partsChevron.classList.toggle('rotate-180', partsOpen);
+    }
+
+    btnParts.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setPartsPanelOpen(!partsOpen);
+    });
+
+    btnPartsShowAll.addEventListener('click', () => {
+      const tab = getActiveTab();
+      if (tab) {
+        tab.parts.forEach(p => { p.visible = true; p.mesh.visible = true; });
+      }
+      refreshPartsList();
+      showToast('已顯示全部零件');
+    });
+
+    btnPartsClearAll.addEventListener('click', () => {
+      const tab = getActiveTab();
+      if (tab) closeTab(tab.id);
+    });
+
+    document.getElementById('btn-fit').addEventListener('click', () => {
+      fitView();
+      showToast('已重置視角');
+    });
+
+    // 去背透明背景 PNG 匯出與預覽彈窗
+    const btnShot = document.getElementById('btn-shot');
+    const exportModal = document.getElementById('export-modal');
+    const exportModalCard = document.getElementById('export-modal-card');
+    const exportPreviewImg = document.getElementById('export-preview-img');
+    const btnExportClose = document.getElementById('btn-export-close');
+    const btnExportDownload = document.getElementById('btn-export-download');
+    let lastTransparentDataUrl = '';
+
+    function closeExportModal() {
+      exportModal.classList.add('hidden');
+      exportModal.classList.remove('flex');
+    }
+
+    btnShot.addEventListener('click', () => {
+      const prevBg = scene.background;
+      const prevGridVisible = gridHelper.visible;
+      const prevSectionVisualVisible = sectionVisualGroup.visible;
+
+      scene.background = null;
+      gridHelper.visible = false;
+      sectionVisualGroup.visible = false;
+      renderer.setClearColor(0x000000, 0);
+      renderer.render(scene, activeCamera);
+
+      lastTransparentDataUrl = renderer.domElement.toDataURL('image/png');
+
+      scene.background = prevBg;
+      gridHelper.visible = prevGridVisible;
+      sectionVisualGroup.visible = prevSectionVisualVisible;
+      renderer.setClearColor(0xF3F4F6, 1);
+      renderer.render(scene, activeCamera);
+
+      exportPreviewImg.src = lastTransparentDataUrl;
+      exportModal.classList.remove('hidden');
+      exportModal.classList.add('flex');
+    });
+
+    btnExportClose.addEventListener('click', closeExportModal);
+    exportModal.addEventListener('click', (e) => {
+      if (!exportModalCard.contains(e.target)) closeExportModal();
+    });
+
+    btnExportDownload.addEventListener('click', () => {
+      if (!lastTransparentDataUrl) return;
+      const a = document.createElement('a');
+      a.href = lastTransparentDataUrl;
+      a.download = 'cad-transparent.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('已觸發下載 cad-transparent.png');
+    });
+
+    const btnViewToggle = document.getElementById('btn-view-toggle');
+    const viewDropdown = document.getElementById('view-dropdown');
+    const viewChevron = document.getElementById('view-chevron');
+    const viewNames = { top: '頂', bottom: '底', front: '前', right: '右', back: '後', left: '左', iso: '等角' };
+
+    function closeViewDropdown() {
+      viewDropdown.classList.add('hidden');
+      viewChevron.classList.remove('rotate-180');
+    }
+
+    btnViewToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isHidden = viewDropdown.classList.toggle('hidden');
+      viewChevron.classList.toggle('rotate-180', !isHidden);
+    });
+
+    document.querySelectorAll('.view-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const viewKey = btn.dataset.view;
+        setCameraView(viewKey);
+        btnViewToggle.title = `視角切換（目前：${viewNames[viewKey] || '等角'}）`;
+        closeViewDropdown();
+      });
+    });
+
+    document.querySelectorAll('.proj-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setProjectionMode(btn.dataset.proj === 'ortho');
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      const aspect = (container.clientWidth / container.clientHeight) || 1;
+      perspectiveCamera.aspect = aspect;
+      perspectiveCamera.updateProjectionMatrix();
+
+      const currentFrustumHeight = orthoCamera.top - orthoCamera.bottom;
+      orthoCamera.left = (-currentFrustumHeight * aspect) / 2;
+      orthoCamera.right = (currentFrustumHeight * aspect) / 2;
+      orthoCamera.updateProjectionMatrix();
+
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      triadRenderer.setSize(triadContainer.clientWidth || 80, triadContainer.clientHeight || 80);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, activeCamera);
+      triadCamera.position.copy(activeCamera.position).sub(controls.target).normalize().multiplyScalar(5.2);
+      triadCamera.lookAt(0, 0, 0);
+      triadRenderer.render(triadScene, triadCamera);
+    }
+
+    window.onload = function () {
+      createDemoPart();
+      animate();
+    };
+  </script>
+</body>
+</html>
