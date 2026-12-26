@@ -276,6 +276,19 @@
     <span id="section-val" class="text-[11px] font-mono text-slate-500 pl-1 pr-1.5">0.0</span>
   </section>
 
+  <!-- 底部移動零件控制條（復原 / 全部歸位） -->
+  <section id="move-bar" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 hidden bg-white/95 backdrop-blur-md border border-teal-200 px-3 py-1.5 rounded-full shadow-md items-center gap-2">
+    <span class="text-[11px] font-medium text-slate-600 pl-1 hidden sm:inline">點選零件拖曳箭頭</span>
+    <span class="h-4 w-px bg-slate-200 hidden sm:inline"></span>
+    <button id="btn-move-undo" title="復原上一步移動 (Ctrl+Z)" class="px-2.5 py-1 text-xs font-medium rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1 transition disabled:opacity-40 disabled:pointer-events-none" disabled>
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l4-4M3 10l4 4"/></svg>
+      <span>復原</span>
+    </button>
+    <button id="btn-move-reset-all" title="所有零件恢復原始位置" class="px-2.5 py-1 text-xs font-medium rounded-full bg-cadAccentSoft hover:bg-teal-100 text-cadAccent border border-teal-200 transition">
+      全部歸位
+    </button>
+  </section>
+
   <!-- 底部量測資訊列 -->
   <section id="measure-bar" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 hidden w-[calc(100%-1.5rem)] max-w-lg bg-white/95 backdrop-blur-md border border-teal-200 px-3.5 py-2.5 rounded-2xl shadow-lg flex-col gap-2">
     <div class="flex items-center justify-between gap-2">
@@ -366,6 +379,9 @@
     const sectionBar = document.getElementById('section-bar');
     const sectionVal = document.getElementById('section-val');
     const btnSectionFlip = document.getElementById('btn-section-flip');
+    const moveBar = document.getElementById('move-bar');
+    const btnMoveUndo = document.getElementById('btn-move-undo');
+    const btnMoveResetAll = document.getElementById('btn-move-reset-all');
     const measureBar = document.getElementById('measure-bar');
     const measureInfo = document.getElementById('measure-info');
     const btnMeasure = document.getElementById('btn-measure');
@@ -421,7 +437,7 @@
     controls.zoomSpeed = 0.9;
     controls.panSpeed = 0.8;
 
-    // 零件移動控制器（TransformControls）
+    // 零件移動控制器（TransformControls）與復原堆疊
     const transformControls = new TransformControls(activeCamera, renderer.domElement);
     transformControls.setMode('translate');
     transformControls.setSize(0.9);
@@ -429,10 +445,59 @@
 
     let moveEnabled = false;
     let isTransformingPart = false;
+    let dragStartPos = null;
+    const moveHistory = [];
+
+    function updateUndoButtonState() {
+      if (btnMoveUndo) btnMoveUndo.disabled = moveHistory.length === 0;
+    }
+
+    function undoLastMove() {
+      if (moveHistory.length === 0) {
+        showToast('沒有可復原的移動紀錄');
+        return;
+      }
+      const last = moveHistory.pop();
+      if (last.mesh) {
+        last.mesh.position.copy(last.prevPos);
+        modelBounds.setFromObject(modelGroup);
+        updateClipPlane();
+        showToast(`已復原：${last.mesh.userData.partName || '零件'}`);
+      }
+      updateUndoButtonState();
+    }
+
+    function resetAllPartPositions() {
+      const tab = getActiveTab();
+      if (!tab) return;
+      let count = 0;
+      tab.parts.forEach(p => {
+        if (p.mesh && p.mesh.userData.origPos) {
+          if (p.mesh.position.distanceTo(p.mesh.userData.origPos) > 1e-4) count++;
+          p.mesh.position.copy(p.mesh.userData.origPos);
+        }
+      });
+      moveHistory.length = 0;
+      updateUndoButtonState();
+      modelBounds.setFromObject(modelGroup);
+      updateClipPlane();
+      showToast(count > 0 ? '已將所有零件歸位' : '所有零件已在原始位置');
+    }
+
     transformControls.addEventListener('dragging-changed', (e) => {
       isTransformingPart = e.value;
       controls.enabled = !e.value;
-      if (!e.value) {
+      if (e.value && transformControls.object) {
+        dragStartPos = transformControls.object.position.clone();
+      } else if (!e.value && transformControls.object && dragStartPos) {
+        if (transformControls.object.position.distanceTo(dragStartPos) > 1e-4) {
+          moveHistory.push({
+            mesh: transformControls.object,
+            prevPos: dragStartPos.clone()
+          });
+          updateUndoButtonState();
+        }
+        dragStartPos = null;
         modelBounds.setFromObject(modelGroup);
         updateClipPlane();
       }
@@ -650,14 +715,6 @@
       }
     }
 
-    function clearModel() {
-      transformControls.detach();
-      clearHover();
-      clearMeasurements();
-      disposeGroup(modelGroup);
-      modelBounds.makeEmpty();
-    }
-
     function addEdgeLines(mesh, thresholdAngle = 25) {
       const edgesGeom = new THREE.EdgesGeometry(mesh.geometry, thresholdAngle);
       const edgesMat = new THREE.LineBasicMaterial({
@@ -731,6 +788,8 @@
       if (activeTabId === id) return;
       saveCurrentTabCamera();
       transformControls.detach();
+      moveHistory.length = 0;
+      updateUndoButtonState();
       clearHover();
       clearMeasurements();
 
@@ -778,6 +837,8 @@
       const idx = tabs.findIndex(t => t.id === id);
       if (idx === -1) return;
       transformControls.detach();
+      moveHistory.length = 0;
+      updateUndoButtonState();
       const targetTab = tabs[idx];
       disposeGroup(targetTab.group);
       scene.remove(targetTab.group);
@@ -825,6 +886,7 @@
 
       const parts = [];
       [base, wall, boss].forEach(mesh => {
+        mesh.userData.origPos = mesh.position.clone();
         addEdgeLines(mesh, 25);
         group.add(mesh);
         parts.push({
@@ -1547,12 +1609,11 @@
         return;
       }
       if (isTransformingPart) return;
-      if (e.target !== renderer.domElement) return; // 點擊 UI 按鈕或工具列時不誤觸
+      if (e.target !== renderer.domElement) return;
 
       const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (moveDist > 6) return; // 視為旋轉/平移操作
+      if (moveDist > 6) return;
 
-      // 移動零件模式：點選零件附加 X/Y/Z 移動箭頭
       if (moveEnabled) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1575,7 +1636,6 @@
 
       updateHoverPreview(e.clientX, e.clientY);
       if (!currentSnapTarget) {
-        // 點擊畫布空白處（側邊）時，若有量測標記則自動清除
         if (measurePoints.length > 0 || measureLines.length > 0 || measureFaces.length > 0 || measureGroup.children.length > 0) {
           clearMeasurements();
         }
@@ -1590,6 +1650,16 @@
         addMeasureFace(currentSnapTarget.mesh, currentSnapTarget.point, currentSnapTarget.normal);
       } else if (currentSnapTarget.type === 'diameter') {
         addMeasureDiameter(currentSnapTarget.circle);
+      }
+    });
+
+    // 鍵盤快捷鍵：Ctrl+Z / Cmd+Z 復原上一步移動
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        if (moveHistory.length > 0) {
+          e.preventDefault();
+          undoLastMove();
+        }
       }
     });
 
@@ -1640,6 +1710,8 @@
 
         saveCurrentTabCamera();
         transformControls.detach();
+        moveHistory.length = 0;
+        updateUndoButtonState();
         const prevTab = getActiveTab();
         if (prevTab && prevTab.group) prevTab.group.visible = false;
 
@@ -1665,6 +1737,7 @@
             color, metalness: 0.22, roughness: 0.45, side: THREE.DoubleSide
           }));
           mesh.userData.partName = meshData.name || `${file.name} #${partIdx}`;
+          mesh.userData.origPos = mesh.position.clone();
           partIdx++;
           if (!skipEdges) addEdgeLines(mesh, 25);
           newGroup.add(mesh);
@@ -1761,6 +1834,8 @@
           moveEnabled = false;
           btnMove.classList.remove('bg-cadAccentSoft', 'text-cadAccent', 'border-teal-200');
           btnMove.classList.add('text-slate-700', 'border-transparent');
+          moveBar.classList.add('hidden');
+          moveBar.classList.remove('flex');
           transformControls.detach();
         }
         showToast('按住 3D 切割面即可前後拖曳');
@@ -1809,6 +1884,8 @@
           moveEnabled = false;
           btnMove.classList.remove('bg-cadAccentSoft', 'text-cadAccent', 'border-teal-200');
           btnMove.classList.add('text-slate-700', 'border-transparent');
+          moveBar.classList.add('hidden');
+          moveBar.classList.remove('flex');
           transformControls.detach();
         }
         showToast('量測模式已開啟');
@@ -1818,7 +1895,7 @@
       }
     });
 
-    // 移動零件按鈕
+    // 移動零件按鈕與復原/全部歸位事件
     btnMove.addEventListener('click', () => {
       moveEnabled = !moveEnabled;
       btnMove.classList.toggle('bg-cadAccentSoft', moveEnabled);
@@ -1826,6 +1903,8 @@
       btnMove.classList.toggle('border-teal-200', moveEnabled);
       btnMove.classList.toggle('text-slate-700', !moveEnabled);
       btnMove.classList.toggle('border-transparent', !moveEnabled);
+      moveBar.classList.toggle('hidden', !moveEnabled);
+      moveBar.classList.toggle('flex', moveEnabled);
       if (moveEnabled) {
         if (measureEnabled) {
           measureEnabled = false;
@@ -1836,11 +1915,18 @@
           clearHover();
           clearMeasurements();
         }
+        if (sectionEnabled) {
+          sectionBar.classList.add('hidden');
+          sectionBar.classList.remove('flex');
+        }
         showToast('移動模式：點選任意零件即可拖曳 X/Y/Z 軸');
       } else {
         transformControls.detach();
       }
     });
+
+    btnMoveUndo.addEventListener('click', undoLastMove);
+    btnMoveResetAll.addEventListener('click', resetAllPartPositions);
 
     document.querySelectorAll('.mtype-btn').forEach(btn => {
       btn.addEventListener('click', () => {
