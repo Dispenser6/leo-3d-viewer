@@ -145,6 +145,14 @@
       <span class="text-[9px] font-medium mt-0.5 leading-none">量測</span>
     </button>
 
+    <!-- 移動零件 -->
+    <button id="btn-move" title="移動零件（點選零件拖曳 X/Y/Z 軸）" class="w-11 h-11 sm:w-10 sm:h-10 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 border border-transparent transition">
+      <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" />
+      </svg>
+      <span class="text-[9px] font-medium mt-0.5 leading-none">移動</span>
+    </button>
+
     <div class="h-px bg-slate-200 mx-1.5 my-0.5"></div>
 
     <!-- 重置置中 -->
@@ -351,6 +359,7 @@
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
     const container = document.getElementById('canvas-container');
     const statusText = document.getElementById('status-text');
@@ -361,6 +370,7 @@
     const measureInfo = document.getElementById('measure-info');
     const btnMeasure = document.getElementById('btn-measure');
     const btnMeasureClear = document.getElementById('btn-measure-clear');
+    const btnMove = document.getElementById('btn-move');
     const btnParts = document.getElementById('btn-parts');
     const partsPanel = document.getElementById('parts-panel');
     const partsList = document.getElementById('parts-list');
@@ -411,6 +421,23 @@
     controls.zoomSpeed = 0.9;
     controls.panSpeed = 0.8;
 
+    // 零件移動控制器（TransformControls）
+    const transformControls = new TransformControls(activeCamera, renderer.domElement);
+    transformControls.setMode('translate');
+    transformControls.setSize(0.9);
+    scene.add(transformControls);
+
+    let moveEnabled = false;
+    let isTransformingPart = false;
+    transformControls.addEventListener('dragging-changed', (e) => {
+      isTransformingPart = e.value;
+      controls.enabled = !e.value;
+      if (!e.value) {
+        modelBounds.setFromObject(modelGroup);
+        updateClipPlane();
+      }
+    });
+
     function updateOrthoFrustum(frustumHeight) {
       const aspect = (container.clientWidth / container.clientHeight) || 1;
       orthoCamera.left = (-frustumHeight * aspect) / 2;
@@ -452,6 +479,7 @@
 
       isOrtho = nextIsOrtho;
       controls.object = activeCamera;
+      transformControls.camera = activeCamera;
       controls.target.copy(target);
       controls.update();
 
@@ -623,6 +651,7 @@
     }
 
     function clearModel() {
+      transformControls.detach();
       clearHover();
       clearMeasurements();
       disposeGroup(modelGroup);
@@ -701,6 +730,7 @@
     function switchTab(id) {
       if (activeTabId === id) return;
       saveCurrentTabCamera();
+      transformControls.detach();
       clearHover();
       clearMeasurements();
 
@@ -747,6 +777,7 @@
     function closeTab(id) {
       const idx = tabs.findIndex(t => t.id === id);
       if (idx === -1) return;
+      transformControls.detach();
       const targetTab = tabs[idx];
       disposeGroup(targetTab.group);
       scene.remove(targetTab.group);
@@ -865,11 +896,13 @@
         row.addEventListener('click', () => {
           obj.visible = !obj.visible;
           part.visible = obj.visible;
+          if (!obj.visible && transformControls.object === obj) transformControls.detach();
           syncStyle();
         });
 
         row.querySelector('.part-del').addEventListener('click', (e) => {
           e.stopPropagation();
+          if (transformControls.object === obj) transformControls.detach();
           modelGroup.remove(obj);
           if (obj.geometry) obj.geometry.dispose();
           if (tab) tab.parts.splice(idx, 1);
@@ -1460,10 +1493,10 @@
       }
     }
 
-    // 畫布互動事件：剖面拖曳 + 量測選點
+    // 畫布互動事件：剖面拖曳 + 零件移動選取 + 量測選點
     renderer.domElement.addEventListener('pointerdown', (e) => {
       pointerDownPos = { x: e.clientX, y: e.clientY };
-      if (sectionEnabled && !measureEnabled && sectionVisualGroup.visible) {
+      if (sectionEnabled && !measureEnabled && !moveEnabled && sectionVisualGroup.visible) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1513,10 +1546,32 @@
         controls.enabled = true;
         return;
       }
-      if (!measureEnabled) return;
-      if (e.target !== renderer.domElement) return; // 點擊 UI 按鈕或工具列時不誤觸清除
+      if (isTransformingPart) return;
+      if (e.target !== renderer.domElement) return; // 點擊 UI 按鈕或工具列時不誤觸
+
       const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (moveDist > 6) return; // 視為旋轉/平移操作，不觸發量測
+      if (moveDist > 6) return; // 視為旋轉/平移操作
+
+      // 移動零件模式：點選零件附加 X/Y/Z 移動箭頭
+      if (moveEnabled) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, activeCamera);
+        const meshes = [];
+        modelGroup.traverse(obj => { if (obj.isMesh && obj.visible) meshes.push(obj); });
+        const hits = raycaster.intersectObjects(meshes, false);
+        if (hits.length > 0) {
+          const targetMesh = hits[0].object;
+          transformControls.attach(targetMesh);
+          showToast(`已選取：${targetMesh.userData.partName || '零件'}（拖曳箭頭移動）`);
+        } else {
+          transformControls.detach();
+        }
+        return;
+      }
+
+      if (!measureEnabled) return;
 
       updateHoverPreview(e.clientX, e.clientY);
       if (!currentSnapTarget) {
@@ -1584,6 +1639,7 @@
         }
 
         saveCurrentTabCamera();
+        transformControls.detach();
         const prevTab = getActiveTab();
         if (prevTab && prevTab.group) prevTab.group.visible = false;
 
@@ -1701,6 +1757,12 @@
           clearHover();
           clearMeasurements();
         }
+        if (moveEnabled) {
+          moveEnabled = false;
+          btnMove.classList.remove('bg-cadAccentSoft', 'text-cadAccent', 'border-teal-200');
+          btnMove.classList.add('text-slate-700', 'border-transparent');
+          transformControls.detach();
+        }
         showToast('按住 3D 切割面即可前後拖曳');
       }
       updateClipPlane();
@@ -1738,15 +1800,45 @@
       btnMeasure.classList.toggle('border-transparent', !measureEnabled);
       measureBar.classList.toggle('hidden', !measureEnabled);
       measureBar.classList.toggle('flex', measureEnabled);
-      if (measureEnabled && sectionEnabled) {
-        sectionBar.classList.add('hidden');
-        sectionBar.classList.remove('flex');
-      }
       if (measureEnabled) {
+        if (sectionEnabled) {
+          sectionBar.classList.add('hidden');
+          sectionBar.classList.remove('flex');
+        }
+        if (moveEnabled) {
+          moveEnabled = false;
+          btnMove.classList.remove('bg-cadAccentSoft', 'text-cadAccent', 'border-teal-200');
+          btnMove.classList.add('text-slate-700', 'border-transparent');
+          transformControls.detach();
+        }
         showToast('量測模式已開啟');
       } else {
         clearHover();
         clearMeasurements();
+      }
+    });
+
+    // 移動零件按鈕
+    btnMove.addEventListener('click', () => {
+      moveEnabled = !moveEnabled;
+      btnMove.classList.toggle('bg-cadAccentSoft', moveEnabled);
+      btnMove.classList.toggle('text-cadAccent', moveEnabled);
+      btnMove.classList.toggle('border-teal-200', moveEnabled);
+      btnMove.classList.toggle('text-slate-700', !moveEnabled);
+      btnMove.classList.toggle('border-transparent', !moveEnabled);
+      if (moveEnabled) {
+        if (measureEnabled) {
+          measureEnabled = false;
+          btnMeasure.classList.remove('bg-cadAccentSoft', 'text-cadAccent', 'border-teal-200');
+          btnMeasure.classList.add('text-slate-700', 'border-transparent');
+          measureBar.classList.add('hidden');
+          measureBar.classList.remove('flex');
+          clearHover();
+          clearMeasurements();
+        }
+        showToast('移動模式：點選任意零件即可拖曳 X/Y/Z 軸');
+      } else {
+        transformControls.detach();
       }
     });
 
@@ -1822,10 +1914,12 @@
       const prevBg = scene.background;
       const prevGridVisible = gridHelper.visible;
       const prevSectionVisualVisible = sectionVisualGroup.visible;
+      const prevTransformVisible = transformControls.visible;
 
       scene.background = null;
       gridHelper.visible = false;
       sectionVisualGroup.visible = false;
+      transformControls.visible = false;
       renderer.setClearColor(0x000000, 0);
       renderer.render(scene, activeCamera);
 
@@ -1834,6 +1928,7 @@
       scene.background = prevBg;
       gridHelper.visible = prevGridVisible;
       sectionVisualGroup.visible = prevSectionVisualVisible;
+      transformControls.visible = prevTransformVisible;
       renderer.setClearColor(0xF3F4F6, 1);
       renderer.render(scene, activeCamera);
 
