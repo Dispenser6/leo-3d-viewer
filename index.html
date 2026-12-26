@@ -1514,11 +1514,18 @@
         return;
       }
       if (!measureEnabled) return;
+      if (e.target !== renderer.domElement) return; // 點擊 UI 按鈕或工具列時不誤觸清除
       const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (moveDist > 6) return; // 視為旋轉/平移操作，不觸發量測
 
       updateHoverPreview(e.clientX, e.clientY);
-      if (!currentSnapTarget) return;
+      if (!currentSnapTarget) {
+        // 點擊畫布空白處（側邊）時，若有量測標記則自動清除
+        if (measurePoints.length > 0 || measureLines.length > 0 || measureFaces.length > 0 || measureGroup.children.length > 0) {
+          clearMeasurements();
+        }
+        return;
+      }
 
       if (currentSnapTarget.type === 'point') {
         addMeasurePoint(currentSnapTarget.point);
