@@ -196,10 +196,8 @@
   <section class="fixed top-14 right-3 sm:top-14 sm:right-4 z-20 flex flex-col items-end gap-1.5">
     <button id="btn-view-toggle" title="視角切換（目前：等角）" class="flex items-center gap-1.5 bg-white/90 hover:bg-white backdrop-blur-md border border-slate-200/90 px-3 py-2 rounded-xl shadow-md transition">
       <svg class="w-6 h-6 text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <!-- 立體立方體 -->
         <path d="M5 10L10 6H19V15L14 19H5V10Z" fill="currentColor" fill-opacity="0.08"/>
         <path d="M5 10H14V19M14 10L19 6"/>
-        <!-- 視角方向箭頭（頂面與右面） -->
         <path d="M12 2.5V6.5M10.5 5L12 6.5L13.5 5"/>
         <path d="M22.5 12.5H18.5M20 11L18.5 12.5L20 14"/>
       </svg>
@@ -209,7 +207,6 @@
     </button>
     <div id="view-dropdown" class="hidden bg-white/95 backdrop-blur-md border border-slate-200/90 p-2.5 rounded-2xl shadow-lg">
       <div class="grid grid-cols-4 gap-1.5">
-        <!-- 第 1 排：空 / 頂 / 空 / 等角 -->
         <div></div>
         <button data-view="top" title="頂視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:text-cadAccent hover:bg-cadAccentSoft/60 active:bg-cadAccentSoft transition">
           <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
@@ -226,7 +223,6 @@
           </svg>
         </button>
 
-        <!-- 第 2 排：左 / 前 / 右 / 後 -->
         <button data-view="left" title="左視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:text-cadAccent hover:bg-cadAccentSoft/60 active:bg-cadAccentSoft transition">
           <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
             <path d="M6 12L12 7V20L6 25V12Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
@@ -252,7 +248,6 @@
           </svg>
         </button>
 
-        <!-- 第 3 排：空 / 底 / 空 / 空 -->
         <div></div>
         <button data-view="bottom" title="底視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:text-cadAccent hover:bg-cadAccentSoft/60 active:bg-cadAccentSoft transition">
           <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
@@ -271,23 +266,41 @@
     </div>
   </section>
 
-  <!-- 底部動態剖面控制條（極簡：軸向 + 反轉） -->
-  <section id="section-bar" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 hidden bg-white/95 backdrop-blur-md border border-slate-200/90 px-3 py-2 rounded-full shadow-lg items-center gap-2">
-    <button data-axis="x" class="axis-btn px-3.5 py-1.5 text-sm font-medium rounded-full bg-cadAccent text-white border border-cadAccent transition">X</button>
-    <button data-axis="y" class="axis-btn px-3.5 py-1.5 text-sm font-medium rounded-full bg-white text-slate-700 border border-slate-200 hover:border-cadAccent transition">Y</button>
-    <button data-axis="z" class="axis-btn px-3.5 py-1.5 text-sm font-medium rounded-full bg-white text-slate-700 border border-slate-200 hover:border-cadAccent transition">Z</button>
-    <span class="h-5 w-px bg-slate-200 mx-0.5"></span>
-    <button id="btn-section-flip" title="反轉剖面方向" class="px-3.5 py-1.5 text-sm font-medium rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1 transition">
-      <span>⇄</span>
-      <span class="hidden sm:inline">反轉</span>
+  <!-- 底部剖面控制條 -->
+  <section id="section-bar" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 hidden w-[calc(100%-2rem)] max-w-md bg-white/95 backdrop-blur-md border border-teal-200 px-3.5 py-2 rounded-full shadow-lg items-center justify-center gap-2">
+    <div class="flex items-center gap-1 shrink-0">
+      <button data-axis="x" class="axis-btn px-2.5 py-1 text-xs font-semibold rounded-full bg-cadAccent text-white border border-cadAccent transition">X</button>
+      <button data-axis="y" class="axis-btn px-2.5 py-1 text-xs font-semibold rounded-full bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition">Y</button>
+      <button data-axis="z" class="axis-btn px-2.5 py-1 text-xs font-semibold rounded-full bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition">Z</button>
+    </div>
+    <span class="text-xs font-mono text-slate-600 px-1.5">位置: <strong id="section-val">0.0</strong> mm</span>
+    <button id="btn-section-flip" class="px-3 py-1 text-xs font-medium rounded-full bg-cadAccentSoft text-cadAccent border border-teal-200 hover:bg-teal-100 transition">
+      反轉方向
     </button>
-    <span id="section-val" class="text-xs font-mono text-slate-500 pl-1 pr-1.5">0.0</span>
   </section>
 
-  <!-- 底部移動零件控制條（精確 X/Y/Z 數值 + 復原 / 全部歸位） -->
-  <section id="move-bar" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 hidden w-[calc(100%-1.5rem)] max-w-3xl bg-white/95 backdrop-blur-md border border-teal-200 px-3.5 py-2.5 rounded-2xl shadow-lg flex-wrap items-center justify-center gap-2">
+  <!-- 底部移動零件控制條（對標 eDrawings 四項功能：自由拖曳 / 位置 / 平移 / 旋轉 + 復原 / 歸位） -->
+  <section id="move-bar" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 hidden w-[calc(100%-1.5rem)] max-w-4xl bg-white/95 backdrop-blur-md border border-teal-200 px-3.5 py-2.5 rounded-2xl shadow-lg flex-wrap items-center justify-center gap-2">
+    <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl shrink-0">
+      <button data-movemode="drag" title="自由拖曳（直接按住零件在畫面上拖曳）" class="movemode-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-800 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V6a1.5 1.5 0 013 0v4.5m0 0V4.5a1.5 1.5 0 013 0v6m0 0V6a1.5 1.5 0 013 0v5.5m0 0v-1a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-2a6 6 0 01-6-6v-2.5a1.5 1.5 0 013 0z"/></svg>
+        <span>自由拖曳</span>
+      </button>
+      <button data-movemode="position" title="位置（精確輸入 X / Y / Z 位移 mm，並顯示平移+旋轉座標）" class="movemode-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-800 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18m0-18l-2.5 2.5M12 3l2.5 2.5M3 12h18m-18 0l2.5-2.5M3 12l2.5 2.5"/></svg>
+        <span>位置</span>
+      </button>
+      <button data-movemode="translate" title="平移（拖曳三軸箭頭移動零件）" class="movemode-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-white text-cadAccent shadow-sm transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>
+        <span>平移</span>
+      </button>
+      <button data-movemode="rotate" title="旋轉（拖曳三軸圓環旋轉零件）" class="movemode-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-800 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        <span>旋轉</span>
+      </button>
+    </div>
     <span id="move-selected-count" class="text-xs font-medium text-cadAccent bg-cadAccentSoft px-2.5 py-1 rounded-lg shrink-0">未選取</span>
-    <div id="move-inputs-wrap" class="flex items-center gap-1.5 opacity-50 pointer-events-none transition-opacity">
+    <div id="move-inputs-wrap" class="hidden items-center gap-1.5 opacity-50 pointer-events-none transition-opacity">
       <label class="flex items-center gap-1 text-xs font-semibold text-rose-600">
         ΔX
         <input id="input-move-x" type="number" step="0.5" value="0" class="w-16 px-2 py-1 text-xs font-mono text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-cadAccent" />
@@ -354,7 +367,7 @@
   </section>
 
   <!-- 左下角可點擊狀態列（點擊展開/收合零件樹） -->
-  <footer class="fixed bottom-3 left-3 sm:bottom-4 sm:left-4 z-20 max-w-[calc(100%-6.5rem)]">
+  <footer class="fixed bottom-3 left-3 sm:bottom-4 sm:left-4 z-20 max-w-[calc(100%-7.5rem)]">
     <button id="btn-parts" title="點擊展開/收合模型結構" class="flex items-center gap-2 bg-white/90 hover:bg-white active:bg-cadAccentSoft backdrop-blur-md border border-slate-200/90 hover:border-cadAccent px-3.5 py-2 rounded-xl shadow-md transition max-w-full">
       <p id="status-text" class="text-xs sm:text-sm text-slate-700 truncate">
         目前模型：簡易機構示意零件（3 個實體）
@@ -365,8 +378,8 @@
     </button>
   </footer>
 
-  <!-- 右下角 3D 座標軸指示器（X/Y/Z 參照） -->
-  <div id="triad-container" class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-10 w-20 h-20 sm:w-24 sm:h-24 pointer-events-none"></div>
+  <!-- 右下角 3D 座標軸指示器（X/Y/Z 參照，加大空間避免截斷） -->
+  <div id="triad-container" class="fixed bottom-2 right-2 sm:bottom-3 sm:right-3 z-10 w-24 h-24 sm:w-28 sm:h-28 pointer-events-none"></div>
 
   <!-- 去背 PNG 預覽彈窗 -->
   <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
@@ -488,25 +501,97 @@
     transformControls.setSize(0.9);
     scene.add(transformControls);
 
+    // 「位置」模式專用的第二組旋轉圓環（與平移箭頭同時顯示，對標 eDrawings Triad）
+    const rotateControls = new TransformControls(activeCamera, renderer.domElement);
+    rotateControls.setMode('rotate');
+    rotateControls.setSize(1.05);
+    rotateControls.visible = false;
+    scene.add(rotateControls);
+
     // 多選時使用的虛擬錨點
     const multiMovePivot = new THREE.Object3D();
     scene.add(multiMovePivot);
 
     let moveEnabled = false;
+    let moveSubMode = 'translate'; // 'drag' | 'position' | 'translate' | 'rotate'
     let explodeEnabled = false;
     let isTransformingPart = false;
+    let isFreeDragging = false;
+    const freeDragPlane = new THREE.Plane();
+    const freeDragStartPoint = new THREE.Vector3();
+    let freeDragMeshStarts = [];
     let hoveredMoveMesh = null;
     const selectedMoveMeshes = [];
     let dragPivotStart = new THREE.Vector3();
     let dragMeshStarts = [];
     const moveHistory = [];
 
-    function applyMeshHighlight(mesh, active) {
+    function setMoveSubMode(mode) {
+      moveSubMode = mode;
+      document.querySelectorAll('.movemode-btn').forEach(b => {
+        const active = b.dataset.movemode === mode;
+        b.classList.toggle('bg-white', active);
+        b.classList.toggle('text-cadAccent', active);
+        b.classList.toggle('shadow-sm', active);
+        b.classList.toggle('text-slate-600', !active);
+      });
+
+      if (mode === 'position') {
+        moveInputsWrap.classList.remove('hidden');
+        moveInputsWrap.classList.add('flex');
+      } else {
+        moveInputsWrap.classList.add('hidden');
+        moveInputsWrap.classList.remove('flex');
+      }
+
+      if (mode === 'translate') {
+        transformControls.enabled = true;
+        transformControls.setMode('translate');
+        transformControls.visible = true;
+        rotateControls.enabled = false;
+        rotateControls.detach();
+        rotateControls.visible = false;
+        updateMultiSelectionPivot();
+      } else if (mode === 'rotate') {
+        transformControls.enabled = true;
+        transformControls.setMode('rotate');
+        transformControls.visible = true;
+        rotateControls.enabled = false;
+        rotateControls.detach();
+        rotateControls.visible = false;
+        updateMultiSelectionPivot();
+      } else if (mode === 'position') {
+        // 同時顯示三軸平移箭頭 + 外圈三軸旋轉圓環（eDrawings 風格）
+        transformControls.enabled = true;
+        transformControls.setMode('translate');
+        transformControls.visible = true;
+        rotateControls.enabled = true;
+        rotateControls.visible = true;
+        updateMultiSelectionPivot();
+      } else {
+        transformControls.enabled = false;
+        transformControls.detach();
+        transformControls.visible = false;
+        rotateControls.enabled = false;
+        rotateControls.detach();
+        rotateControls.visible = false;
+      }
+
+      const labels = {
+        drag: '自由拖曳：直接按住零件在畫面上移動',
+        position: '位置：點哪個軸就只動那個軸（平移與旋轉互不干擾）',
+        translate: '平移：拖曳紅／綠／藍三軸箭頭',
+        rotate: '旋轉：拖曳紅／綠／藍三軸圓環'
+      };
+      showToast(labels[mode] || '');
+    }
+
+    function applyMeshHighlight(mesh, highlighted) {
       if (!mesh || !mesh.material || !mesh.material.emissive) return;
-      if (active) {
+      if (highlighted) {
         if (mesh.userData.origEmissive === undefined) {
           mesh.userData.origEmissive = mesh.material.emissive.getHex();
-          mesh.userData.origEmissiveIntensity = mesh.material.emissiveIntensity ?? 1;
+          mesh.userData.origEmissiveIntensity = mesh.material.emissiveIntensity;
         }
         mesh.material.emissive.setHex(0x0F766E);
         mesh.material.emissiveIntensity = 0.45;
@@ -520,22 +605,29 @@
       selectedMoveMeshes.forEach(m => applyMeshHighlight(m, false));
       selectedMoveMeshes.length = 0;
       transformControls.detach();
+      rotateControls.detach();
       syncMoveInputs();
     }
 
     function updateMultiSelectionPivot() {
-      if (selectedMoveMeshes.length === 0) {
+      if (selectedMoveMeshes.length === 0 || moveSubMode === 'drag') {
         transformControls.detach();
+        rotateControls.detach();
         syncMoveInputs();
         return;
       }
-      if (selectedMoveMeshes.length === 1) {
-        transformControls.attach(selectedMoveMeshes[0]);
-      } else {
+      let targetObj = selectedMoveMeshes[0];
+      if (selectedMoveMeshes.length > 1) {
         const box = new THREE.Box3();
         selectedMoveMeshes.forEach(m => box.expandByObject(m));
         box.getCenter(multiMovePivot.position);
-        transformControls.attach(multiMovePivot);
+        targetObj = multiMovePivot;
+      }
+      transformControls.attach(targetObj);
+      if (moveSubMode === 'position') {
+        rotateControls.attach(targetObj);
+      } else {
+        rotateControls.detach();
       }
       syncMoveInputs();
     }
@@ -610,7 +702,6 @@
       const factor = (percent / 100) * 1.4;
       explodeVal.textContent = `${Math.round(percent)}%`;
 
-      // 計算原始總中心點
       if (!tab.explodeCenter) {
         const totalBox = new THREE.Box3();
         tab.parts.forEach(p => {
@@ -726,12 +817,21 @@
       syncMoveInputs();
     });
 
-    transformControls.addEventListener('dragging-changed', (e) => {
+    rotateControls.addEventListener('objectChange', () => {
+      if (!isTransformingPart) return;
+      syncMoveInputs();
+    });
+
+    // 關鍵修正：兩組 TransformControls 互斥鎖定，點哪個軸就只動那個軸，不會平移+旋轉同時亂動
+    function onGizmoDraggingChanged(e, ctrl, otherCtrl) {
       isTransformingPart = e.value;
       controls.enabled = !e.value;
+      if (moveSubMode === 'position' && otherCtrl) {
+        otherCtrl.enabled = !e.value;
+      }
       if (e.value) clearMoveHover();
-      if (e.value && transformControls.object) {
-        dragPivotStart.copy(transformControls.object.position);
+      if (e.value && ctrl.object) {
+        dragPivotStart.copy(ctrl.object.position);
         dragMeshStarts = selectedMoveMeshes.map(m => ({ mesh: m, startPos: m.position.clone() }));
       } else if (!e.value && dragMeshStarts.length > 0) {
         const moved = dragMeshStarts.some(({ mesh, startPos }) => mesh.position.distanceTo(startPos) > 1e-4);
@@ -744,7 +844,10 @@
         updateClipPlane();
         syncMoveInputs();
       }
-    });
+    }
+
+    transformControls.addEventListener('dragging-changed', (e) => onGizmoDraggingChanged(e, transformControls, rotateControls));
+    rotateControls.addEventListener('dragging-changed', (e) => onGizmoDraggingChanged(e, rotateControls, transformControls));
 
     function updateOrthoFrustum(frustumHeight) {
       const aspect = (container.clientWidth / container.clientHeight) || 1;
@@ -788,6 +891,7 @@
       isOrtho = nextIsOrtho;
       controls.object = activeCamera;
       transformControls.camera = activeCamera;
+      rotateControls.camera = activeCamera;
       controls.target.copy(target);
       controls.update();
 
@@ -826,7 +930,7 @@
     const triadCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
     const triadRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     triadRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    triadRenderer.setSize(triadContainer.clientWidth || 80, triadContainer.clientHeight || 80);
+    triadRenderer.setSize(triadContainer.clientWidth || 96, triadContainer.clientHeight || 96);
     triadContainer.appendChild(triadRenderer.domElement);
 
     function createAxisLabel(text, color) {
@@ -1774,6 +1878,35 @@
 
     renderer.domElement.addEventListener('pointerdown', (e) => {
       pointerDownPos = { x: e.clientX, y: e.clientY };
+      if (moveEnabled && moveSubMode === 'drag') {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, activeCamera);
+        const meshes = [];
+        modelGroup.traverse(obj => { if (obj.isMesh && obj.visible) meshes.push(obj); });
+        const hits = raycaster.intersectObjects(meshes, false);
+        if (hits.length > 0) {
+          const hitMesh = hits[0].object;
+          if (!selectedMoveMeshes.includes(hitMesh)) {
+            if (!(e.shiftKey || e.ctrlKey || e.metaKey)) {
+              selectedMoveMeshes.forEach(m => applyMeshHighlight(m, false));
+              selectedMoveMeshes.length = 0;
+            }
+            selectedMoveMeshes.push(hitMesh);
+            applyMeshHighlight(hitMesh, true);
+            syncMoveInputs();
+          }
+          isFreeDragging = true;
+          controls.enabled = false;
+          const camDir = new THREE.Vector3();
+          activeCamera.getWorldDirection(camDir);
+          freeDragPlane.setFromNormalAndCoplanarPoint(camDir, hits[0].point);
+          freeDragStartPoint.copy(hits[0].point);
+          freeDragMeshStarts = selectedMoveMeshes.map(m => ({ mesh: m, startPos: m.position.clone() }));
+          return;
+        }
+      }
       if (sectionEnabled) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1793,6 +1926,21 @@
     });
 
     renderer.domElement.addEventListener('pointermove', (e) => {
+      if (isFreeDragging) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, activeCamera);
+        const intersectPt = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(freeDragPlane, intersectPt)) {
+          const delta = intersectPt.sub(freeDragStartPoint);
+          freeDragMeshStarts.forEach(({ mesh, startPos }) => {
+            mesh.position.copy(startPos).add(delta);
+          });
+          syncMoveInputs();
+        }
+        return;
+      }
       if (isDraggingSection) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1820,6 +1968,19 @@
     });
 
     window.addEventListener('pointerup', (e) => {
+      if (isFreeDragging) {
+        isFreeDragging = false;
+        controls.enabled = true;
+        const moved = freeDragMeshStarts.some(({ mesh, startPos }) => mesh.position.distanceTo(startPos) > 1e-4);
+        if (moved) {
+          moveHistory.push(freeDragMeshStarts.map(({ mesh, startPos }) => ({ mesh, prevPos: startPos.clone() })));
+          updateUndoButtonState();
+          modelBounds.setFromObject(modelGroup);
+          updateClipPlane();
+        }
+        freeDragMeshStarts = [];
+        return;
+      }
       if (isDraggingSection) {
         isDraggingSection = false;
         controls.enabled = true;
@@ -2153,7 +2314,7 @@
         btnMove.classList.remove('text-slate-700', 'border-transparent');
         moveBar.classList.remove('hidden');
         moveBar.classList.add('flex');
-        showToast('移動模式：點選零件拖曳箭頭或輸入 mm');
+        setMoveSubMode(moveSubMode);
       } else {
         clearMoveHover();
         clearMoveSelection();
@@ -2162,6 +2323,10 @@
         moveBar.classList.add('hidden');
         moveBar.classList.remove('flex');
       }
+    });
+
+    document.querySelectorAll('.movemode-btn').forEach(btn => {
+      btn.addEventListener('click', () => setMoveSubMode(btn.dataset.movemode));
     });
 
     btnMoveApply.addEventListener('click', applyMoveInputs);
@@ -2281,12 +2446,14 @@
       const prevGridVisible = gridHelper.visible;
       const prevSectionVisualVisible = sectionVisualGroup.visible;
       const prevTransformVisible = transformControls.visible;
+      const prevRotateVisible = rotateControls.visible;
       clearMoveHover();
 
       scene.background = null;
       gridHelper.visible = false;
       sectionVisualGroup.visible = false;
       transformControls.visible = false;
+      rotateControls.visible = false;
       renderer.setClearColor(0x000000, 0);
       renderer.render(scene, activeCamera);
 
@@ -2296,6 +2463,7 @@
       gridHelper.visible = prevGridVisible;
       sectionVisualGroup.visible = prevSectionVisualVisible;
       transformControls.visible = prevTransformVisible;
+      rotateControls.visible = prevRotateVisible;
       renderer.setClearColor(0xF3F4F6, 1);
       renderer.render(scene, activeCamera);
 
@@ -2363,14 +2531,15 @@
       orthoCamera.updateProjectionMatrix();
 
       renderer.setSize(container.clientWidth, container.clientHeight);
-      triadRenderer.setSize(triadContainer.clientWidth || 80, triadContainer.clientHeight || 80);
+      triadRenderer.setSize(triadContainer.clientWidth || 96, triadContainer.clientHeight || 96);
     });
 
     function animate() {
       requestAnimationFrame(animate);
       controls.update();
       renderer.render(scene, activeCamera);
-      triadCamera.position.copy(activeCamera.position).sub(controls.target).normalize().multiplyScalar(5.2);
+      // 拉遠座標軸指示器相機距離，避免 X / Y / Z 標籤被畫布邊緣裁切
+      triadCamera.position.copy(activeCamera.position).sub(controls.target).normalize().multiplyScalar(6.5);
       triadCamera.lookAt(0, 0, 0);
       triadRenderer.render(triadScene, triadCamera);
     }
