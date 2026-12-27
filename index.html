@@ -14,9 +14,9 @@
       theme: {
         extend: {
           colors: {
-            cadBg: '#F3F4F6',
-            cadAccent: '#0F766E',
-            cadAccentSoft: '#E6F4F1',
+            cadBg: '#F4F4F4',
+            cadAccent: '#005B7F',
+            cadAccentSoft: '#E6F1F5',
           },
           fontFamily: {
             sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
@@ -32,36 +32,36 @@
       margin: 0;
       padding: 0;
       overflow: hidden;
-      background-color: #F3F4F6;
+      background-color: #F4F4F4;
       touch-action: none;
       -webkit-tap-highlight-color: transparent;
     }
     input[type="range"].cad-slider {
       -webkit-appearance: none;
       appearance: none;
-      height: 4px;
-      background: #D1D5DB;
+      height: 3px;
+      background: #CBD5E1;
       border-radius: 9999px;
       outline: none;
     }
     input[type="range"].cad-slider::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
-      background: #0F766E;
+      background: #005B7F;
       border: 2px solid #FFFFFF;
-      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.35);
+      box-shadow: 0 2px 6px rgba(0, 91, 127, 0.35);
       cursor: pointer;
     }
     input[type="range"].cad-slider::-moz-range-thumb {
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
-      background: #0F766E;
+      background: #005B7F;
       border: 2px solid #FFFFFF;
-      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.35);
+      box-shadow: 0 2px 6px rgba(0, 91, 127, 0.35);
       cursor: pointer;
     }
     .checkerboard-bg {
@@ -594,7 +594,7 @@
 
     // Three.js 核心場景與渲染器初始化
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xF3F4F6);
+    scene.background = new THREE.Color(0xF4F4F4);
 
     const initW = container.clientWidth || window.innerWidth;
     const initH = container.clientHeight || window.innerHeight;
@@ -1192,9 +1192,9 @@
       mesh.material.polygonOffsetUnits = isHLR ? 1 : 0;
 
       if (isHLR) {
-        mesh.material.color.setHex(0xF3F4F6);
+        mesh.material.color.setHex(0xF4F4F4);
         if (mesh.material.emissive) {
-          mesh.material.emissive.setHex(0xF3F4F6);
+          mesh.material.emissive.setHex(0xF4F4F4);
           mesh.material.emissiveIntensity = 1.0;
         }
       } else {
