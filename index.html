@@ -79,7 +79,7 @@
 </head>
 <body class="bg-cadBg text-slate-800 select-none">
 
-  <!-- 頂部 eDrawings 風格多文件分頁列 -->
+  <!-- 頂部多文件分頁列 -->
   <header id="tab-bar" class="fixed top-0 left-0 right-0 z-30 h-10 bg-white/90 backdrop-blur-md border-b border-slate-200/90 flex items-center pl-14 pr-2.5 sm:px-2.5 gap-1.5">
     <div id="tabs-list" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0 h-full py-1"></div>
     <button id="btn-tab-add" title="開啟新檔案分頁" class="shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-cadAccent hover:bg-cadAccentSoft transition">
@@ -116,15 +116,6 @@
 
     <div class="h-px bg-slate-200 mx-1 sm:mx-1.5 my-0.5"></div>
 
-    <!-- 單一按鈕循環切換：邊線 / 著色 / 線框 -->
-    <button id="btn-display-mode" title="切換顯示模式（邊線 / 著色 / 線框）" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex flex-col items-center justify-center bg-cadAccentSoft text-cadAccent border border-teal-200 transition">
-      <svg id="icon-display-mode" class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" />
-        <path stroke-linecap="round" stroke-linejoin="round" d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12" />
-      </svg>
-      <span id="label-display-mode" class="text-xs sm:text-[13px] font-medium mt-1 leading-none">邊線</span>
-    </button>
-
     <!-- 切換多色分件 / 統一原色 -->
     <div class="relative flex items-center">
       <button id="btn-color-mode" title="切換零組件配色（多色分件 / 統一原色）" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 border border-transparent transition">
@@ -151,38 +142,58 @@
 
     <!-- 動態剖面 -->
     <button id="btn-section" title="動態剖面（X / Y / Z 軸切割）" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 border border-transparent transition">
-      <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M4 12h16" />
-        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4a8 8 0 0 1 8 8" />
-        <path stroke-linecap="round" stroke-linejoin="round" d="M12 20a8 8 0 0 1-8-8" />
-        <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 16.5L16.5 7.5" stroke-width="1.6" />
-        <path stroke-linecap="round" stroke-linejoin="round" d="M11 19l8-8" stroke-width="1.4" opacity="0.7" />
-        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l8-8" stroke-width="1.4" opacity="0.7" />
+      <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" viewBox="0 0 24 24">
+        <!-- 頂部 3/4 圓環 -->
+        <path d="M4.5 6.8C5.2 4.2 8.3 2.5 12 2.5C16.4 2.5 20 4.5 20 7C20 8.5 18.8 9.8 16.8 10.6L14.2 8.8C15.1 8.4 15.6 7.8 15.6 7.1C15.6 5.9 14 5 12 5C10.2 5 8.8 5.7 8.5 6.7L4.5 6.8Z" fill="currentColor" fill-opacity="0.1" />
+        <!-- 左側剖切面 + 斜線 -->
+        <path d="M4.5 6.8L8.5 6.7V17.2L4.5 16.2V6.8Z" fill="currentColor" fill-opacity="0.06" />
+        <path d="M4.8 9.5L8.2 7.5M4.8 12.2L8.2 10.2M4.8 14.9L8.2 12.9" stroke-linecap="round" stroke-width="1.2" />
+        <!-- 右側剖切面 + 斜線 -->
+        <path d="M12.2 10.2L16.8 10.6V21L12.2 19.6V10.2Z" fill="currentColor" fill-opacity="0.06" />
+        <path d="M12.6 13.0L16.4 11.2M12.6 15.8L16.4 14.0M12.6 18.6L16.4 16.8" stroke-linecap="round" stroke-width="1.2" />
+        <!-- 內孔側壁 -->
+        <path d="M8.5 6.7V17.2C9.4 17.8 10.7 18.2 12.2 18.2" stroke-opacity="0.7" />
+        <!-- 外圓柱右側弧壁 -->
+        <path d="M20 7V17.2C20 18.8 18.8 20.1 16.8 21" />
       </svg>
       <span class="text-xs sm:text-[13px] font-medium mt-1 leading-none">剖面</span>
     </button>
 
     <!-- 爆炸圖 -->
     <button id="btn-explode" title="爆炸圖" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 border border-transparent transition">
-      <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M4 8l4-4m0 0h4M8 4v4m12 0l-4-4m0 0h-4m4 0v4M4 16l4 4m0 0h4M8 20v-4m12 0l-4 4m0 0h-4m4 0v-4" />
+      <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" viewBox="0 0 24 24">
+        <!-- 左下角凸台零件（底板＋上方凸塊） -->
+        <path d="M3 15.5h3.5V11h5v4.5H15v5.5H3v-5.5z" fill="currentColor" fill-opacity="0.16" />
+        <!-- 右上角分離的方塊零件 -->
+        <rect x="14.5" y="3" width="6.5" height="6.5" rx="0.8" fill="currentColor" fill-opacity="0.16" />
+        <!-- 階梯狀爆炸路徑線 -->
+        <path d="M13 15v-3.5h4.75V9.5" stroke-linecap="round" />
       </svg>
       <span class="text-xs sm:text-[13px] font-medium mt-1 leading-none">爆炸</span>
     </button>
 
     <!-- 量測 -->
     <button id="btn-measure" title="量測（距離 / 角度）" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 border border-transparent transition">
-      <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M3.5 16.5L16.5 3.5a2.12 2.12 0 013 3L6.5 19.5a2.12 2.12 0 01-3-3z" />
-        <path stroke-linecap="round" stroke-linejoin="round" d="M7 13l2 2M10 10l2 2M13 7l2 2" />
+      <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+        <!-- 捲尺機身 -->
+        <path d="M9.5 6.5h6.2A4.3 4.3 0 0 1 20 10.8v3.9a4.3 4.3 0 0 1-4.3 4.3H9.5a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2z" fill="currentColor" fill-opacity="0.1" />
+        <!-- 頂部鎖定扣 -->
+        <path d="M10.5 6.5V5a1.2 1.2 0 0 1 1.2-1.2h3.4A1.2 1.2 0 0 1 16.3 5v1.5" />
+        <!-- 機身中央小方窗 -->
+        <rect x="12" y="10.8" width="4.4" height="3.8" rx="0.8" />
+        <!-- 拉出的尺帶與刻度、前端勾鉤 -->
+        <path d="M7.5 16.5H3.8a1 1 0 0 0-1 1V19" />
+        <path d="M7.5 19H3.8" />
+        <path d="M5.6 16.5v1.2" stroke-width="1.3" />
       </svg>
       <span class="text-xs sm:text-[13px] font-medium mt-1 leading-none">量測</span>
     </button>
 
     <!-- 移動 -->
     <button id="btn-move" title="移動零件（平移 / 旋轉）" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 border border-transparent transition">
-      <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" />
+      <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+        <path d="M12 3v18M3 12h18" />
+        <path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />
       </svg>
       <span class="text-xs sm:text-[13px] font-medium mt-1 leading-none">移動</span>
     </button>
@@ -199,9 +210,9 @@
 
     <!-- 截圖 -->
     <button id="btn-shot" title="透明背景截圖 (PNG)" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 border border-transparent transition">
-      <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-        <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+      <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+        <path d="M6.5 2.5v13.2a1.8 1.8 0 0 0 1.8 1.8H21.5" />
+        <path d="M2.5 6.5h13.2a1.8 1.8 0 0 1 1.8 1.8V21.5" />
       </svg>
       <span class="text-xs sm:text-[13px] font-medium mt-1 leading-none">截圖</span>
     </button>
@@ -220,104 +231,114 @@
     <div id="parts-list" class="p-2 overflow-y-auto flex flex-col gap-1"></div>
   </section>
 
-  <!-- 右上角視角快捷膠囊 + 立方體展開下拉選單 -->
-  <section class="fixed top-12 right-2 sm:top-14 sm:right-4 z-20 flex flex-col items-end gap-1.5">
-    <!-- 右上角 3D 互動 ViewCube -->
+  <!-- 右上角 3D 互動 ViewCube -->
   <section class="fixed top-12 right-2 sm:top-14 sm:right-4 z-20 flex flex-col items-end">
-    <div id="viewcube-container" class="w-20 h-20 sm:w-24 sm:h-24 cursor-pointer"></div>
+    <div id="viewcube-container" class="w-24 h-24 sm:w-28 sm:h-28 cursor-pointer"></div>
   </section>
 
-  <!-- 上方正中間視角切換膠囊 + 展開下拉選單 -->
-  <section class="fixed top-12 sm:top-14 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center">
+  <!-- 上方正中間視角切換膠囊 + 顯示模式切換按鈕 -->
+  <section class="fixed top-12 sm:top-14 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 sm:gap-3">
     <div class="relative flex flex-col items-center">
-      <button id="btn-view-toggle" title="視角切換" class="flex items-center gap-1 sm:gap-1.5 bg-white/90 hover:bg-white backdrop-blur-md border border-slate-200/90 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl shadow-md transition">
-        <svg class="w-5 h-5 sm:w-6 sm:h-6 text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <button id="btn-view-toggle" title="視角方位" class="flex items-center gap-1.5 sm:gap-2 bg-white/90 hover:bg-white backdrop-blur-md border border-slate-200/90 px-3.5 py-2 sm:px-4.5 sm:py-2.5 rounded-xl sm:rounded-2xl shadow-md transition">
+        <svg class="w-6 h-6 sm:w-7 sm:h-7 text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
           <path d="M5 10L10 6H19V15L14 19H5V10Z" fill="currentColor" fill-opacity="0.08"/>
           <path d="M5 10H14V19M14 10L19 6"/>
           <path d="M12 2.5V6.5M10.5 5L12 6.5L13.5 5"/>
           <path d="M22.5 12.5H18.5M20 11L18.5 12.5L20 14"/>
         </svg>
-        <svg id="view-chevron" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <svg id="view-chevron" class="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
       </button>
 
       <div id="view-dropdown" class="hidden absolute top-full mt-2 left-1/2 -translate-x-1/2 w-max z-30 bg-white/95 backdrop-blur-md border border-slate-200/90 p-2.5 rounded-2xl shadow-lg">
         <div class="grid grid-cols-4 gap-1.5">
-        <div></div>
-        <button data-view="top" title="頂視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
-          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
-            <path d="M6 12L12 7H26L20 12H6Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
-            <path d="M6 12V25H20V12M20 25L26 20V7" />
-          </svg>
-        </button>
-        <div></div>
-        <button data-view="iso" title="等角視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
-          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
-            <path d="M16 5L26 10.5L16 16L6 10.5L16 5Z" fill="#0F766E" fill-opacity="0.22"/>
-            <path d="M6 10.5V21.5L16 27V16L6 10.5Z" fill="#0F766E" fill-opacity="0.48"/>
-            <path d="M26 10.5V21.5L16 27V16L26 10.5Z" fill="#0F766E" fill-opacity="0.78"/>
-          </svg>
-        </button>
-        <button data-view="left" title="左視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
-          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
-            <path d="M6 12L12 7V20L6 25V12Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
-            <path d="M6 12H20V25H6M12 7H26V20H12M20 12L26 7M20 25L26 20"/>
-          </svg>
-        </button>
-        <button data-view="front" title="前視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
-          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
-            <path d="M6 12H20V25H6V12Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
-            <path d="M6 12L12 7H26L20 12M26 7V20L20 25"/>
-          </svg>
-        </button>
-        <button data-view="right" title="右視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
-          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
-            <path d="M20 12L26 7V20L20 25V12Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
-            <path d="M6 12H20V25H6V12ZM6 12L12 7H26M12 7V20"/>
-          </svg>
-        </button>
-        <button data-view="back" title="後視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
-          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
-            <path d="M12 7H26V20H12V7Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
-            <path d="M6 12H20V25H6V12ZM6 12L12 7M20 12L26 7M20 25L26 20M6 25L12 20"/>
-          </svg>
-        </button>
-        <div></div>
-        <button data-view="bottom" title="底視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
-          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
-            <path d="M6 25L12 20H26L20 25H6Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
-            <path d="M6 12H20V25M6 12V25M6 12L12 7H26V20M20 12L26 7"/>
-          </svg>
-        </button>
-        <div></div>
-        <div></div>
-        </div>
-        <!-- 正交 / 透視 切換（整合於視角圖下拉選單最底部） -->
-        <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl">
-          <button id="btn-proj-ortho" data-proj="ortho" title="正交（平行投影）" class="proj-btn flex-1 py-1.5 text-xs font-medium rounded-lg bg-cadAccentSoft text-cadAccent shadow-sm transition">正交</button>
-          <button id="btn-proj-persp" data-proj="persp" title="透視（遠近投影）" class="proj-btn flex-1 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-800 transition">透視</button>
+          <div></div>
+          <button data-view="top" title="頂視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
+            <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+              <path d="M6 12L12 7H26L20 12H6Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
+              <path d="M6 12V25H20V12M20 25L26 20V7" />
+            </svg>
+          </button>
+          <div></div>
+          <button data-view="iso" title="等角視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
+            <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+              <path d="M16 5L26 10.5L16 16L6 10.5L16 5Z" fill="#0F766E" fill-opacity="0.22"/>
+              <path d="M6 10.5V21.5L16 27V16L6 10.5Z" fill="#0F766E" fill-opacity="0.48"/>
+              <path d="M26 10.5V21.5L16 27V16L26 10.5Z" fill="#0F766E" fill-opacity="0.78"/>
+            </svg>
+          </button>
+          <button data-view="left" title="左視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
+            <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+              <path d="M6 12L12 7V20L6 25V12Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
+              <path d="M6 12H20V25H6M12 7H26V20H12M20 12L26 7M20 25L26 20"/>
+            </svg>
+          </button>
+          <button data-view="front" title="前視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
+            <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+              <path d="M6 12H20V25H6V12Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
+              <path d="M6 12L12 7H26L20 12M26 7V20L20 25"/>
+            </svg>
+          </button>
+          <button data-view="right" title="右視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
+            <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+              <path d="M20 12L26 7V20L20 25V12Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
+              <path d="M6 12H20V25H6V12ZM6 12L12 7H26M12 7V20"/>
+            </svg>
+          </button>
+          <button data-view="back" title="後視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
+            <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+              <path d="M12 7H26V20H12V7Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
+              <path d="M6 12H20V25H6V12ZM6 12L12 7M20 12L26 7M20 25L26 20M6 25L12 20"/>
+            </svg>
+          </button>
+          <div></div>
+          <button data-view="bottom" title="底視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
+            <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+              <path d="M6 25L12 20H26L20 25H6Z" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E"/>
+              <path d="M6 12H20V25M6 12V25M6 12L12 7H26V20M20 12L26 7"/>
+            </svg>
+          </button>
+          <div></div>
+          <div></div>
         </div>
       </div>
     </div>
-  </section>
 
-  <!-- 底部剖面控制條 -->
-  <section id="section-bar" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 hidden w-[calc(100%-2rem)] max-w-lg bg-white/95 backdrop-blur-md border border-teal-200 px-3.5 py-2 rounded-2xl shadow-lg items-center gap-2 flex-wrap justify-between">
-    <div class="flex items-center gap-1">
-      <button data-axis="x" class="axis-btn px-2.5 py-1 text-xs font-semibold rounded-full border transition bg-cadAccent text-white border-cadAccent">X</button>
-      <button data-axis="y" class="axis-btn px-2.5 py-1 text-xs font-semibold rounded-full border transition bg-white text-slate-700 border-slate-200 hover:bg-slate-100">Y</button>
-      <button data-axis="z" class="axis-btn px-2.5 py-1 text-xs font-semibold rounded-full border transition bg-white text-slate-700 border-slate-200 hover:bg-slate-100">Z</button>
-    </div>
-    <div class="flex items-center gap-1">
-      <button id="btn-section-minus" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">-</button>
-      <input id="section-input" type="number" step="1" value="0" class="w-16 text-center text-xs font-mono py-1 rounded-lg border border-slate-200 focus:outline-none focus:border-cadAccent" />
-      <span id="section-unit-label" class="text-[11px] font-medium text-slate-500">mm</span>
-      <button id="btn-section-plus" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">+</button>
-    </div>
-    <div class="flex items-center gap-1">
-      <button id="btn-section-zero" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">歸零</button>
-      <button id="btn-section-flip" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-cadAccentSoft text-cadAccent border border-teal-200 hover:bg-teal-100 transition">反轉</button>
+    <!-- 顯示模式下拉式選單：帶邊塗彩 / 塗彩 / 線框（純圖示 + 懸停提示） -->
+    <div class="relative flex flex-col items-center">
+      <button id="btn-display-mode" title="顯示樣式" class="flex items-center gap-1.5 sm:gap-2 bg-white/90 hover:bg-white backdrop-blur-md border border-slate-200/90 text-slate-700 px-3.5 py-2 sm:px-4.5 sm:py-2.5 rounded-xl sm:rounded-2xl shadow-md transition">
+        <svg id="icon-display-mode" class="w-6 h-6 sm:w-7 sm:h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+          <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="currentColor" fill-opacity="0.22" />
+          <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+        </svg>
+        <svg id="display-mode-chevron" class="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      <div id="display-mode-dropdown" class="hidden absolute top-full mt-2 left-1/2 -translate-x-1/2 z-30 bg-white/95 backdrop-blur-md border border-slate-200/90 p-1.5 rounded-2xl shadow-lg flex-col gap-1">
+        <button data-dmode="shadedEdges" title="帶邊塗彩" aria-label="帶邊塗彩" class="dmode-btn w-10 h-10 flex items-center justify-center rounded-xl bg-cadAccentSoft text-cadAccent transition">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+            <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="currentColor" fill-opacity="0.22" />
+            <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+          </svg>
+        </button>
+        <button data-dmode="shaded" title="塗彩" aria-label="塗彩" class="dmode-btn w-10 h-10 flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 transition">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3l8 4.5L12 12 4 7.5 12 3z" fill="currentColor" fill-opacity="0.35" />
+            <path d="M4 7.5L12 12v9l-8-4.5v-9z" fill="currentColor" fill-opacity="0.6" />
+            <path d="M20 7.5L12 12v9l8-4.5v-9z" fill="currentColor" fill-opacity="0.88" />
+          </svg>
+        </button>
+        <button data-dmode="wireframe" title="線框" aria-label="線框" class="dmode-btn w-10 h-10 flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 transition">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+            <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+            <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+            <path d="M12 3v9M4 16.5L12 12l8 4.5" stroke-dasharray="2 2" stroke-opacity="0.55" />
+          </svg>
+        </button>
+      </div>
     </div>
   </section>
 
@@ -357,7 +378,7 @@
     <button id="btn-explode-reset" class="shrink-0 px-3 py-1 text-xs font-medium rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">歸位</button>
   </section>
 
-  <!-- 底部量測資訊列（點對點 / 面對面 / 線對線 / 圓心孔徑 + mm / in） -->
+  <!-- 底部量測資訊列 -->
   <section id="measure-bar" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 hidden w-[calc(100%-1rem)] sm:w-[calc(100%-1.5rem)] max-w-2xl bg-white/95 backdrop-blur-md border border-teal-200 px-3 sm:px-4 py-2.5 rounded-2xl shadow-lg flex-col gap-1.5">
     <div class="flex items-center justify-between gap-2 flex-wrap">
       <div class="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg shrink-0">
@@ -406,9 +427,6 @@
         <div class="w-full checkerboard-bg rounded-xl border border-slate-200/90 p-2 flex items-center justify-center max-h-[55vh] overflow-hidden">
           <img id="export-preview-img" alt="截圖預覽" class="max-w-full max-h-[50vh] object-contain" />
         </div>
-        <p class="text-[11px] text-slate-500">手機可長按圖片儲存影像</p>
-      </div>
-      <div class="px-4 py-3 border-t border-slate-100 flex items-center justify-end gap-2">
         <p class="text-[11px] text-slate-500">手機請長按上方圖片儲存，電腦可按右鍵另存或點下方複製</p>
       </div>
       <div class="px-4 py-3 border-t border-slate-100 flex items-center justify-end gap-2">
@@ -448,7 +466,9 @@
     const fileInput = document.getElementById('file-input');
     const btnOpen = document.getElementById('btn-open');
     const btnDisplayMode = document.getElementById('btn-display-mode');
-    const labelDisplayMode = document.getElementById('label-display-mode');
+    const iconDisplayMode = document.getElementById('icon-display-mode');
+    const displayModeDropdown = document.getElementById('display-mode-dropdown');
+    const displayModeChevron = document.getElementById('display-mode-chevron');
     const btnColorMode = document.getElementById('btn-color-mode');
     const labelColorMode = document.getElementById('label-color-mode');
     const colorPalettePopover = document.getElementById('color-palette-popover');
@@ -481,13 +501,11 @@
     const btnMoveClearSel = document.getElementById('btn-move-clear-sel');
     const btnMoveResetAll = document.getElementById('btn-move-reset-all');
 
-    // 莫蘭迪淺亮工業色盤（多色分件用）
     const MORANDI_PALETTE = [
       0x94A3B8, 0x7DD3FC, 0xFDA4AF, 0x6EE7B7, 0xE2E8F0,
       0xFDBA74, 0xCBD5E1, 0x99F6E4, 0xF5F0E6, 0xA5B4FC
     ];
 
-    // 其餘 DOM 參照
     const dropOverlay = document.getElementById('drop-overlay');
     const partsPanel = document.getElementById('parts-panel');
     const partsList = document.getElementById('parts-list');
@@ -538,7 +556,7 @@
     let sectionFlip = 1;
     let isolatedMesh = null;
     let highlightedMesh = null;
-    let deletedMeshes = []; // 暫存已刪除零件以供復原
+    let deletedMeshes = [];
     const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
 
     // Three.js 核心場景與渲染器初始化
@@ -578,7 +596,6 @@
     controls.target.set(0, 20, 0);
     controls.update();
 
-    // 柔和三點光源
     const hemiLight = new THREE.HemisphereLight(0xFFFFFF, 0xCBD5E1, 1.15);
     hemiLight.position.set(0, 200, 0);
     scene.add(hemiLight);
@@ -591,7 +608,7 @@
     dirLight2.position.set(-120, -80, -100);
     scene.add(dirLight2);
 
-    // 右下角 3D 座標軸指示器 (Triad：加粗紅 X / 綠 Y / 藍 Z 箭頭與標籤)
+    // 右下角 3D 座標軸指示器
     const triadScene = new THREE.Scene();
     const triadCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
     triadCamera.position.set(0, 0, 5.2);
@@ -651,13 +668,13 @@
     triadRenderer.setSize(triadContainer.clientWidth || 100, triadContainer.clientHeight || 100);
     triadContainer.appendChild(triadRenderer.domElement);
 
-    // 右上角 3D 互動 ViewCube（極簡淺色風格：前/後/左/右/上/下）
+    // 右上角 3D 互動 ViewCube
     const vcScene = new THREE.Scene();
     const vcCamera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-    vcCamera.position.set(0, 0, 4.6);
+    vcCamera.position.set(0, 0, 5.6);
     const vcRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     vcRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    const vcSize = viewcubeContainer?.clientWidth || 88;
+    const vcSize = viewcubeContainer?.clientWidth || 104;
     vcRenderer.setSize(vcSize, vcSize);
     if (viewcubeContainer) viewcubeContainer.appendChild(vcRenderer.domElement);
 
@@ -666,13 +683,13 @@
       c.width = 256;
       c.height = 256;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = '#F8FAFC';
+      ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = '#E2E8F0';
+      ctx.strokeStyle = '#94A3B8';
       ctx.lineWidth = 18;
       ctx.strokeRect(9, 9, 238, 238);
-      ctx.fillStyle = '#64748B';
-      ctx.font = '600 108px "Noto Sans TC", Inter, sans-serif';
+      ctx.fillStyle = '#334155';
+      ctx.font = '700 108px "Noto Sans TC", Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, 128, 134);
@@ -681,55 +698,104 @@
       return new THREE.MeshBasicMaterial({ map: tex });
     }
 
-    const vcMaterials = [
-      createViewCubeFaceMat('右'), // +X
-      createViewCubeFaceMat('左'), // -X
-      createViewCubeFaceMat('上'), // +Y
-      createViewCubeFaceMat('下'), // -Y
-      createViewCubeFaceMat('前'), // +Z
-      createViewCubeFaceMat('後')  // -Z
+    const vcCubeMats = [
+      createViewCubeFaceMat('右'),
+      createViewCubeFaceMat('左'),
+      createViewCubeFaceMat('上'),
+      createViewCubeFaceMat('下'),
+      createViewCubeFaceMat('前'),
+      createViewCubeFaceMat('後')
     ];
-    const vcGeo = new THREE.BoxGeometry(1.75, 1.75, 1.75);
-    const vcCube = new THREE.Mesh(vcGeo, vcMaterials);
+    const vcCube = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.75, 1.75), vcCubeMats);
     vcScene.add(vcCube);
 
-    const vcEdges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(vcGeo),
-      new THREE.LineBasicMaterial({ color: 0xCBD5E1, transparent: true, opacity: 0.7 })
-    );
-    vcCube.add(vcEdges);
-
-    const vcRaycaster = new THREE.Raycaster();
-    const vcPointer = new THREE.Vector2();
-    const vcFaceDirs = [
-      [1, 0, 0],     // 0: 右 (+X)
-      [-1, 0, 0],    // 1: 左 (-X)
-      [0, 1, 0.001], // 2: 上 (+Y)
-      [0, -1, 0.001],// 3: 下 (-Y)
-      [0, 0, 1],     // 4: 前 (+Z)
-      [0, 0, -1]     // 5: 後 (-Z)
-    ];
-    vcRenderer.domElement.addEventListener('pointerup', (e) => {
-      const rect = vcRenderer.domElement.getBoundingClientRect();
-      vcPointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      vcPointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      vcRaycaster.setFromCamera(vcPointer, vcCamera);
-      const hits = vcRaycaster.intersectObject(vcCube, false);
-      if (hits.length > 0 && hits[0].face) {
-        const matIdx = hits[0].face.materialIndex;
-        const dirArr = vcFaceDirs[matIdx];
-        if (dirArr) {
-          const dist = activeCamera.position.distanceTo(controls.target);
-          const d = new THREE.Vector3(...dirArr).normalize();
-          activeCamera.position.copy(controls.target).addScaledVector(d, dist);
-          controls.update();
+    if (viewcubeContainer) {
+      const vcRaycaster = new THREE.Raycaster();
+      const vcPointer = new THREE.Vector2();
+      const vcFaceDirs = [
+        [1, 0, 0],
+        [-1, 0, 0],
+        [0, 1, 0.001],
+        [0, -1, 0.001],
+        [0, 0, 1],
+        [0, 0, -1]
+      ];
+      vcRenderer.domElement.addEventListener('click', (e) => {
+        const rect = vcRenderer.domElement.getBoundingClientRect();
+        vcPointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        vcPointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        vcRaycaster.setFromCamera(vcPointer, vcCamera);
+        const hits = vcRaycaster.intersectObject(vcCube, false);
+        if (hits.length > 0 && hits[0].face) {
+          const matIdx = hits[0].face.materialIndex;
+          const dirArr = vcFaceDirs[matIdx];
+          if (dirArr) {
+            const dist = activeCamera.position.distanceTo(controls.target);
+            const d = new THREE.Vector3(...dirArr).normalize();
+            activeCamera.position.copy(controls.target).addScaledVector(d, dist);
+            controls.update();
+          }
         }
+      });
+    }
+
+    // 顯示模式下拉式選單：帶邊塗彩 / 塗彩 / 線框
+    const displayModeLabels = {
+      shadedEdges: '帶邊塗彩',
+      shaded: '塗彩',
+      wireframe: '線框'
+    };
+    const displayModeIcons = {
+      shadedEdges: `<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />`,
+      shaded: `<path d="M12 3l8 4.5L12 12 4 7.5 12 3z" fill="currentColor" fill-opacity="0.35" /><path d="M4 7.5L12 12v9l-8-4.5v-9z" fill="currentColor" fill-opacity="0.6" /><path d="M20 7.5L12 12v9l8-4.5v-9z" fill="currentColor" fill-opacity="0.88" />`,
+      wireframe: `<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /><path d="M12 3v9M4 16.5L12 12l8 4.5" stroke="currentColor" stroke-width="1.7" stroke-dasharray="2 2" stroke-opacity="0.55" />`
+    };
+
+    function setDisplayMode(mode) {
+      displayMode = mode;
+      btnDisplayMode.title = '顯示樣式';
+      if (iconDisplayMode && displayModeIcons[mode]) {
+        iconDisplayMode.innerHTML = displayModeIcons[mode];
+      }
+      document.querySelectorAll('.dmode-btn').forEach((b) => {
+        const act = b.dataset.dmode === mode;
+        b.className = `dmode-btn w-10 h-10 flex items-center justify-center rounded-xl transition ${act ? 'bg-cadAccentSoft text-cadAccent' : 'text-slate-600 hover:bg-slate-100'}`;
+      });
+      applyStyleAll();
+    }
+
+    btnDisplayMode.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = displayModeDropdown.classList.contains('hidden');
+      displayModeDropdown.classList.toggle('hidden', !open);
+      displayModeDropdown.classList.toggle('flex', open);
+      displayModeChevron.classList.toggle('rotate-180', open);
+      if (open) {
+        viewDropdown.classList.add('hidden');
+        viewChevron.classList.remove('rotate-180');
       }
     });
 
-    // TransformControls（移動零件：支援多選與平移+旋轉）
+    document.querySelectorAll('.dmode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setDisplayMode(btn.dataset.dmode);
+        displayModeDropdown.classList.add('hidden');
+        displayModeDropdown.classList.remove('flex');
+        displayModeChevron.classList.remove('rotate-180');
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!displayModeDropdown.contains(e.target) && !btnDisplayMode.contains(e.target)) {
+        displayModeDropdown.classList.add('hidden');
+        displayModeDropdown.classList.remove('flex');
+        displayModeChevron.classList.remove('rotate-180');
+      }
+    });
+
+    // TransformControls（移動零件）
     let moveEnabled = false;
-    let currentMoveMode = 'translate'; // 'translate' | 'rotate' | 'both'
+    let currentMoveMode = 'translate';
     let selectedMoveMeshes = [];
     const movePivot = new THREE.Group();
     scene.add(movePivot);
@@ -752,9 +818,7 @@
       const pivotCenter = movePivot.position;
 
       selectedMoveMeshes.forEach((m) => {
-        if (deltaPos.lengthSq() > 0) {
-          m.position.add(deltaPos);
-        }
+        if (deltaPos.lengthSq() > 0) m.position.add(deltaPos);
         if (Math.abs(1 - Math.abs(deltaQuat.w)) > 1e-7) {
           m.position.sub(pivotCenter).applyQuaternion(deltaQuat).add(pivotCenter);
           m.quaternion.premultiply(deltaQuat);
@@ -765,7 +829,6 @@
     });
     scene.add(transformControl);
 
-    // eDrawings 風格雙 Gizmo：額外的旋轉圓環控制軸（用於「平移+旋轉」同時顯示）
     let rotateControl = new TransformControls(activeCamera, renderer.domElement);
     rotateControl.setMode('rotate');
     rotateControl.setSize(0.78);
@@ -830,11 +893,9 @@
         transformControl.attach(movePivot);
         rotateControl.detach();
       } else if (currentMoveMode === 'free') {
-        // 任意拖曳：隱藏軸向控制柄，直接按住零件沿畫面自由拖曳
         transformControl.detach();
         rotateControl.detach();
       } else {
-        // eDrawings 風格：同時顯示平移箭頭 + 旋轉圓環
         transformControl.setMode('translate');
         transformControl.attach(movePivot);
         rotateControl.attach(movePivot);
@@ -850,18 +911,17 @@
       syncMovePivot();
     }
 
-    // 量測
+    // 量測狀態
     let measureEnabled = false;
-    let measureMode = 'p2p'; // 'p2p' | 'f2f' | 'l2l' | 'hole'
-    let measureUnit = 'mm';  // 'mm' | 'in'
+    let measureMode = 'p2p';
+    let measureUnit = 'mm';
     let measurePoints = [];
-    let measureFaces = [];   // 面對面用：{ point, normal }
-    let measureLines = [];   // 線對線用：{ start, end }
-    let measureHoles = [];   // 圓心孔徑用：{ center, radius, axis }
+    let measureFaces = [];
+    let measureLines = [];
+    let measureHoles = [];
     const measureGroup = new THREE.Group();
     scene.add(measureGroup);
 
-    // 端點吸附指示點
     const snapIndicator = new THREE.Mesh(
       new THREE.SphereGeometry(2.8, 16, 16),
       new THREE.MeshBasicMaterial({ color: 0x10B981, transparent: true, opacity: 0.85, depthTest: false })
@@ -870,7 +930,6 @@
     snapIndicator.renderOrder = 1000;
     scene.add(snapIndicator);
 
-    // 滑鼠懸停即時預覽群組（線對線 / 面對面 / 圓心孔徑）
     const hoverPreviewGroup = new THREE.Group();
     scene.add(hoverPreviewGroup);
     function clearHoverPreview() {
@@ -879,7 +938,6 @@
       }
     }
 
-    // 建立明顯發光點（用於點對點懸停與選取反亮）
     function createHighlightPoint(pos, radius = 3.2, color = 0x22D3EE, renderOrder = 999) {
       const grp = new THREE.Group();
       grp.position.copy(pos);
@@ -898,18 +956,12 @@
       return grp;
     }
 
-    // 建立整條粗亮反白線（解決 WebGL 原生 Line 永遠只有 1px 細的問題）
     function createHighlightEdgeTube(start, end, radius = 0.85, color = 0x22D3EE, renderOrder = 999) {
       const dir = new THREE.Vector3().subVectors(end, start);
       const len = dir.length();
       if (len < 1e-4) return null;
       const geo = new THREE.CylinderGeometry(radius, radius, len, 8);
-      const mat = new THREE.MeshBasicMaterial({
-        color,
-        depthTest: false,
-        transparent: true,
-        opacity: 0.95
-      });
+      const mat = new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 });
       const tube = new THREE.Mesh(geo, mat);
       const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
       tube.position.copy(mid);
@@ -918,11 +970,10 @@
       return tube;
     }
 
-    // eDrawings 風格：3D 剖面平面框 + 直接拖曳推拉
+    // 3D 剖面框
     const sectionPlaneGroup = new THREE.Group();
     sectionPlaneGroup.visible = false;
 
-    // 產生 CAD 45° 斜線剖面填充紋理 (Hatching Pattern)
     function createSectionHatchTexture() {
       const c = document.createElement('canvas');
       c.width = 64;
@@ -953,9 +1004,8 @@
       depthWrite: false
     });
     const sectionPlaneMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), sectionPlaneMat);
-    const sectionBorderGeo = new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1));
     const sectionBorder = new THREE.LineSegments(
-      sectionBorderGeo,
+      new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)),
       new THREE.LineBasicMaterial({ color: 0x0284C7, transparent: true, opacity: 0.9 })
     );
     sectionPlaneMesh.add(sectionBorder);
@@ -966,7 +1016,6 @@
     const sectionDragPlane = new THREE.Plane();
     const sectionDragIntersect = new THREE.Vector3();
 
-    // 任意拖曳零件狀態
     let isFreeDragging = false;
     const freeDragPlane = new THREE.Plane();
     const freeDragLastPt = new THREE.Vector3();
@@ -985,7 +1034,6 @@
       );
       clipPlane.set(normal, sectionFlip * sectionOffsetMm);
 
-      // 同步 3D 剖面框尺寸、旋轉與位置
       sectionPlaneMesh.scale.set(maxDim, maxDim, 1);
       if (sectionAxis === 'x') {
         sectionPlaneGroup.position.set(sectionOffsetMm, center.y, center.z);
@@ -999,14 +1047,13 @@
       }
       sectionPlaneGroup.visible = sectionEnabled;
 
-      sectionUnitLabel.textContent = measureUnit;
+      if (sectionUnitLabel) sectionUnitLabel.textContent = measureUnit;
       const displayVal = measureUnit === 'in' ? (sectionOffsetMm / 25.4).toFixed(2) : sectionOffsetMm.toFixed(1);
-      if (document.activeElement !== sectionInput) {
+      if (sectionInput && document.activeElement !== sectionInput) {
         sectionInput.value = displayVal;
       }
     }
 
-    // 找出與點擊面共面的所有三角形，並建立整面高亮 Mesh
     function buildCoplanarFaceHighlight(hit, color = 0x14B8A6, opacity = 0.35) {
       const mesh = hit.object;
       const geo = mesh.geometry;
@@ -1019,12 +1066,8 @@
       const triCount = indexAttr ? indexAttr.count / 3 : posAttr.count / 3;
 
       const positions = [];
-      const a = new THREE.Vector3();
-      const b = new THREE.Vector3();
-      const c = new THREE.Vector3();
-      const ab = new THREE.Vector3();
-      const ac = new THREE.Vector3();
-      const triN = new THREE.Vector3();
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+      const ab = new THREE.Vector3(), ac = new THREE.Vector3(), triN = new THREE.Vector3();
 
       for (let i = 0; i < triCount; i++) {
         const i0 = indexAttr ? indexAttr.getX(i * 3) : i * 3;
@@ -1038,7 +1081,6 @@
         ac.subVectors(c, a);
         triN.crossVectors(ab, ac).normalize();
 
-        // 法向量方向一致且三點皆貼合同一平面
         if (triN.dot(hitNormal) > 0.995 &&
             Math.abs(hitPlane.distanceToPoint(a)) < 0.05 &&
             Math.abs(hitPlane.distanceToPoint(b)) < 0.05 &&
@@ -1051,21 +1093,14 @@
       const hGeo = new THREE.BufferGeometry();
       hGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       const hMat = new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1
+        color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
       });
       const hMesh = new THREE.Mesh(hGeo, hMat);
       hMesh.renderOrder = 996;
       return hMesh;
     }
 
-    // 3D 空間量測數值標籤（Canvas Sprite，隨 mm/in 切換即時重繪）
     function makeMeasureLabelSprite(text) {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
@@ -1091,7 +1126,6 @@
       return sprite;
     }
 
-    // 嚴格只吸附零件的端點（頂點），不吸附任意表面點或邊線中點
     function getSnappedPoint(hit) {
       const mesh = hit.object;
       const posAttr = mesh.geometry?.attributes?.position;
@@ -1114,16 +1148,18 @@
       return bestVert ? { point: bestVert.clone(), type: 'vertex' } : null;
     }
 
+    // 顯示模式樣式：邊線 / 著色 / 線框（不含線架構）
     function applyStyleToMesh(mesh) {
       if (!mesh || !mesh.material) return;
       const isWire = displayMode === 'wireframe';
       const showEdges = displayMode === 'shadedEdges' || isWire;
 
-      // CAD 乾淨線框：隱藏實體面與三角形對角線，僅顯示 EdgesGeometry 特徵邊線
       mesh.material.wireframe = false;
       mesh.material.colorWrite = !isWire;
       mesh.material.depthWrite = !isWire && !(mesh.material.transparent && mesh.material.opacity < 0.99);
-      mesh.material.color.setHex(colorMode === 'mono' ? selectedMonoColor : (mesh.userData.multiColor ?? 0x94A3B8));
+      mesh.material.color.setHex(
+        colorMode === 'mono' ? selectedMonoColor : (mesh.userData.multiColor ?? 0x94A3B8)
+      );
       mesh.material.clippingPlanes = sectionEnabled ? [clipPlane] : [];
       mesh.material.needsUpdate = true;
 
@@ -1142,15 +1178,36 @@
       });
     }
 
+    // 為網格加上乾淨 CAD 邊線（圓柱額外補 4 條側面輪廓母線）
     function addEdgesToMesh(mesh) {
       const edges = new THREE.EdgesGeometry(mesh.geometry, 25);
+      const positions = Array.from(edges.attributes.position.array);
+
+      if (mesh.geometry.type === 'CylinderGeometry' && mesh.geometry.parameters) {
+        const p = mesh.geometry.parameters;
+        const rTop = p.radiusTop ?? 0;
+        const rBot = p.radiusBottom ?? 0;
+        const halfH = (p.height ?? 0) / 2;
+        for (let i = 0; i < 4; i++) {
+          const ang = (i * Math.PI) / 2;
+          const cos = Math.cos(ang);
+          const sin = Math.sin(ang);
+          positions.push(
+            cos * rTop, halfH, sin * rTop,
+            cos * rBot, -halfH, sin * rBot
+          );
+        }
+      }
+
+      const finalEdgeGeo = new THREE.BufferGeometry();
+      finalEdgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       const lineMat = new THREE.LineBasicMaterial({
         color: 0x1E293B,
         transparent: true,
         opacity: 0.72,
         clippingPlanes: sectionEnabled ? [clipPlane] : []
       });
-      const line = new THREE.LineSegments(edges, lineMat);
+      const line = new THREE.LineSegments(finalEdgeGeo, lineMat);
       mesh.add(line);
       mesh.userData.edgeLine = line;
     }
@@ -1161,7 +1218,6 @@
       return list;
     }
 
-    // 建立預設示意機構
     function createDemoModel() {
       const group = new THREE.Group();
       const baseGeo = new THREE.BoxGeometry(100, 14, 70);
@@ -1200,7 +1256,6 @@
       return group;
     }
 
-    // 同步模型結構面板
     function rebuildPartsList() {
       const meshes = getModelMeshes();
       partsList.innerHTML = '';
@@ -1219,7 +1274,6 @@
         const actions = document.createElement('div');
         actions.className = 'flex items-center gap-1 shrink-0';
 
-        // 孤立檢視按鈕
         const btnIso = document.createElement('button');
         btnIso.title = isolatedMesh === mesh ? '取消孤立檢視' : '只顯示它（孤立檢視）';
         btnIso.className = `p-1 rounded-md transition ${isolatedMesh === mesh ? 'bg-cadAccentSoft text-cadAccent' : 'text-slate-400 hover:text-cadAccent hover:bg-white'}`;
@@ -1239,7 +1293,6 @@
         });
         actions.appendChild(btnIso);
 
-        // 半透明切換
         const isTrans = mesh.material.transparent && mesh.material.opacity < 0.99;
         const btnTrans = document.createElement('button');
         btnTrans.title = isTrans ? '恢復不透明' : '設為半透明';
@@ -1256,7 +1309,6 @@
         });
         actions.appendChild(btnTrans);
 
-        // 顯示/隱藏
         const btnVis = document.createElement('button');
         btnVis.title = mesh.visible ? '隱藏' : '顯示';
         btnVis.className = 'p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-white transition';
@@ -1271,7 +1323,6 @@
         });
         actions.appendChild(btnVis);
 
-        // 刪除零件
         const btnDel = document.createElement('button');
         btnDel.title = '刪除此零件';
         btnDel.className = 'p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition';
@@ -1320,7 +1371,6 @@
       });
     }
 
-    // 全圖置中（自動避開左側工具列與上方分頁列）
     function fitCameraToModel() {
       const box = new THREE.Box3().setFromObject(modelGroup);
       if (box.isEmpty()) return;
@@ -1333,7 +1383,6 @@
       const curH = container.clientHeight || window.innerHeight;
       const curAspect = curW / curH;
 
-      // 依包圍球直徑加上充足留白，避免手機直式螢幕模型過大被切邊
       const pad = curW < 640 ? 2.85 : 2.5;
       const minHeight = radius * pad;
       const minWidth = radius * pad;
@@ -1351,7 +1400,6 @@
       const dir = activeCamera.position.clone().sub(controls.target).normalize();
       if (dir.lengthSq() < 0.001) dir.set(1, 0.85, 1).normalize();
 
-      // 取得相機真正的右/上方向，將目標點往左微移，讓模型在畫面上往右避開工具列並保持垂直置中
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(activeCamera.quaternion);
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(activeCamera.quaternion);
       const leftPadPx = curW < 640 ? 48 : 42;
@@ -1367,7 +1415,6 @@
       controls.update();
     }
 
-    // 切換正交 / 透視（保持畫面比例一致不跳掉）
     function setProjectionMode(mode) {
       if (projectionMode === mode) return;
       const prevCam = activeCamera;
@@ -1402,11 +1449,10 @@
       controls.update();
 
       const isOrtho = mode === 'ortho';
-      btnProjOrtho.className = `proj-btn px-2 py-1 sm:px-2.5 sm:py-1 text-[11px] sm:text-xs font-medium rounded-md sm:rounded-lg transition ${isOrtho ? 'bg-cadAccentSoft text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
-      btnProjPersp.className = `proj-btn px-2 py-1 sm:px-2.5 sm:py-1 text-[11px] sm:text-xs font-medium rounded-md sm:rounded-lg transition ${!isOrtho ? 'bg-cadAccentSoft text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
+      btnProjOrtho.className = `proj-btn flex-1 py-1.5 text-xs font-medium rounded-lg transition ${isOrtho ? 'bg-cadAccentSoft text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
+      btnProjPersp.className = `proj-btn flex-1 py-1.5 text-xs font-medium rounded-lg transition ${!isOrtho ? 'bg-cadAccentSoft text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
     }
 
-    // 多文件分頁管理
     function getActiveTabName() {
       const t = tabs.find((x) => x.id === activeTabId);
       return t ? t.name : '未命名';
@@ -1473,10 +1519,7 @@
     }
 
     function formatDist(mmVal) {
-      if (measureUnit === 'in') {
-        return (mmVal / 25.4).toFixed(3) + ' in';
-      }
-      return mmVal.toFixed(2) + ' mm';
+      return measureUnit === 'in' ? (mmVal / 25.4).toFixed(3) + ' in' : mmVal.toFixed(2) + ' mm';
     }
 
     function getWorldFaceNormal(hit) {
@@ -1485,7 +1528,6 @@
       return normal.applyMatrix3(normalMatrix).normalize();
     }
 
-    // 取得距離點擊處最近的邊線（用於線對線量測，直接從完整 EdgesGeometry 抓取整條特徵邊線）
     function getNearestEdge(hit) {
       const mesh = hit.object;
       const edgeLine = mesh.userData?.edgeLine;
@@ -1493,9 +1535,7 @@
         const pos = edgeLine.geometry.attributes.position;
         let bestEdge = null;
         let bestDist = Infinity;
-        const a = new THREE.Vector3();
-        const b = new THREE.Vector3();
-        const closest = new THREE.Vector3();
+        const a = new THREE.Vector3(), b = new THREE.Vector3(), closest = new THREE.Vector3();
         const line = new THREE.Line3();
 
         for (let i = 0; i < pos.count; i += 2) {
@@ -1512,7 +1552,6 @@
         if (bestEdge) return bestEdge;
       }
 
-      // 後備方案：若無 edgeLine，則退回單一三角形邊線
       const posAttr = mesh.geometry?.attributes?.position;
       if (!posAttr || !hit.face) return null;
       const indices = [hit.face.a, hit.face.b, hit.face.c];
@@ -1534,43 +1573,27 @@
       return bestEdge;
     }
 
-    // 計算兩線段之間的最短距離與端點
     function closestPointsBetweenSegments(a1, a2, b1, b2) {
       const d1 = new THREE.Vector3().subVectors(a2, a1);
       const d2 = new THREE.Vector3().subVectors(b2, b1);
       const r = new THREE.Vector3().subVectors(a1, b1);
-      const a = d1.dot(d1);
-      const e = d2.dot(d2);
-      const f = d2.dot(r);
+      const a = d1.dot(d1), e = d2.dot(d2), f = d2.dot(r);
       let s, t;
 
-      if (a <= 1e-6 && e <= 1e-6) {
-        return { p1: a1.clone(), p2: b1.clone(), dist: a1.distanceTo(b1) };
-      }
+      if (a <= 1e-6 && e <= 1e-6) return { p1: a1.clone(), p2: b1.clone(), dist: a1.distanceTo(b1) };
       if (a <= 1e-6) {
-        s = 0;
-        t = THREE.MathUtils.clamp(f / e, 0, 1);
+        s = 0; t = THREE.MathUtils.clamp(f / e, 0, 1);
       } else {
         const c = d1.dot(r);
         if (e <= 1e-6) {
-          t = 0;
-          s = THREE.MathUtils.clamp(-c / a, 0, 1);
+          t = 0; s = THREE.MathUtils.clamp(-c / a, 0, 1);
         } else {
           const b = d1.dot(d2);
           const denom = a * e - b * b;
-          if (denom !== 0) {
-            s = THREE.MathUtils.clamp((b * f - c * e) / denom, 0, 1);
-          } else {
-            s = 0;
-          }
+          s = denom !== 0 ? THREE.MathUtils.clamp((b * f - c * e) / denom, 0, 1) : 0;
           t = (b * s + f) / e;
-          if (t < 0) {
-            t = 0;
-            s = THREE.MathUtils.clamp(-c / a, 0, 1);
-          } else if (t > 1) {
-            t = 1;
-            s = THREE.MathUtils.clamp((b - c) / a, 0, 1);
-          }
+          if (t < 0) { t = 0; s = THREE.MathUtils.clamp(-c / a, 0, 1); }
+          else if (t > 1) { t = 1; s = THREE.MathUtils.clamp((b - c) / a, 0, 1); }
         }
       }
       const p1 = a1.clone().addScaledVector(d1, s);
@@ -1578,29 +1601,23 @@
       return { p1, p2, dist: p1.distanceTo(p2) };
     }
 
-    // 從曲面網格估算圓柱孔圓心與半徑（支援圓柱側面與圓形頂/底面）
     function detectHoleFromHit(hit) {
       const mesh = hit.object;
       const posAttr = mesh.geometry?.attributes?.position;
       if (!posAttr || !hit.face) return null;
 
-      // 快速通道：若是標準 CylinderGeometry（含預設主軸套），直接精準回傳圓心、半徑與軸向
       if (mesh.geometry.type === 'CylinderGeometry' && mesh.geometry.parameters) {
         const p = mesh.geometry.parameters;
         const r = Math.max(p.radiusTop || 0, p.radiusBottom || 0);
         if (r > 0) {
           const worldCenter = new THREE.Vector3(0, 0, 0).applyMatrix4(mesh.matrixWorld);
-          const worldAxis = new THREE.Vector3(0, 1, 0)
-            .transformDirection(mesh.matrixWorld)
-            .normalize();
+          const worldAxis = new THREE.Vector3(0, 1, 0).transformDirection(mesh.matrixWorld).normalize();
           const hitN = getWorldFaceNormal(hit);
           if (Math.abs(hitN.dot(worldAxis)) > 0.9) {
-            // 點在頂面/底面：圓環貼合該端面
             const halfH = (p.height || 0) / 2;
             const sign = hitN.dot(worldAxis) >= 0 ? 1 : -1;
             worldCenter.addScaledVector(worldAxis, sign * halfH);
           } else {
-            // 點在側面：將圓環投影到你點擊的高度，視覺上更直覺
             const hitProj = new THREE.Vector3().subVectors(hit.point, worldCenter).dot(worldAxis);
             worldCenter.addScaledVector(worldAxis, hitProj);
           }
@@ -1611,37 +1628,28 @@
       const hitN = getWorldFaceNormal(hit);
       const normAttr = mesh.geometry?.attributes?.normal;
       const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
-      const tmpP = new THREE.Vector3();
-      const tmpN = new THREE.Vector3();
+      const tmpP = new THREE.Vector3(), tmpN = new THREE.Vector3();
 
-      // 1) 共面圓形面偵測（點在頂面/底面或孔口邊緣）
       const hitPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(hitN, hit.point);
       const coplanarPts = [];
       for (let i = 0; i < posAttr.count; i++) {
         tmpP.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
-        if (Math.abs(hitPlane.distanceToPoint(tmpP)) < 0.15) {
-          coplanarPts.push(tmpP.clone());
-        }
+        if (Math.abs(hitPlane.distanceToPoint(tmpP)) < 0.15) coplanarPts.push(tmpP.clone());
       }
       if (coplanarPts.length >= 10) {
         const box = new THREE.Box3();
         coplanarPts.forEach((p) => box.expandByPoint(p));
         const center = box.getCenter(new THREE.Vector3());
-        // 只取外圍頂點計算半徑，排除圓心點干擾
         const dists = coplanarPts.map((p) => p.distanceTo(center)).filter((d) => d > 0.5);
         if (dists.length >= 8) {
           const avgR = dists.reduce((a, b) => a + b, 0) / dists.length;
           const maxDev = dists.reduce((m, d) => Math.max(m, Math.abs(d - avgR)), 0);
-          if (avgR > 0.2 && maxDev < avgR * 0.2) {
-            return { center, radius: avgR, axis: hitN.clone() };
-          }
+          if (avgR > 0.2 && maxDev < avgR * 0.2) return { center, radius: avgR, axis: hitN.clone() };
         }
       }
 
-      // 2) 圓柱側面偵測（STEP/IGES 匯入的曲面）
       if (!normAttr) return null;
-      const pts = [];
-      const norms = [];
+      const pts = [], norms = [];
       for (let i = 0; i < posAttr.count; i++) {
         tmpP.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
         if (tmpP.distanceTo(hit.point) > 150) continue;
@@ -1654,21 +1662,16 @@
       }
 
       if (pts.length < 4) return null;
-
       let axis = null;
       for (let i = 0; i < norms.length; i++) {
         const cross = new THREE.Vector3().crossVectors(hitN, norms[i]);
-        if (cross.length() > 0.25) {
-          axis = cross.normalize();
-          break;
-        }
+        if (cross.length() > 0.25) { axis = cross.normalize(); break; }
       }
       if (!axis) return null;
 
       const p1 = hit.point.clone();
       const n1 = hitN.clone().addScaledVector(axis, -hitN.dot(axis)).normalize();
-      let radiusSum = 0;
-      let count = 0;
+      let radiusSum = 0, count = 0;
       const centerAccum = new THREE.Vector3();
 
       for (let i = 0; i < pts.length; i++) {
@@ -1687,13 +1690,8 @@
           count++;
         }
       }
-
       if (count === 0) return null;
-      return {
-        center: centerAccum.divideScalar(count),
-        radius: radiusSum / count,
-        axis
-      };
+      return { center: centerAccum.divideScalar(count), radius: radiusSum / count, axis };
     }
 
     function updateMeasureResultText() {
@@ -1701,89 +1699,64 @@
       measureDeltas.classList.remove('flex');
 
       if (measureMode === 'p2p') {
-        if (measurePoints.length === 0) {
-          measureInfo.textContent = '點擊第 1 點以量測點對點距離（支援頂點吸附）';
-        } else if (measurePoints.length === 1) {
-          measureInfo.textContent = '已選第 1 點，請點擊第 2 點';
-        } else {
-          const p1 = measurePoints[0];
-          const p2 = measurePoints[1];
-          const dist = p1.distanceTo(p2);
-          measureInfo.textContent = `點對點距離：${formatDist(dist)}`;
+        if (measurePoints.length === 0) measureInfo.textContent = '點擊第 1 點以量測點對點距離（支援頂點吸附）';
+        else if (measurePoints.length === 1) measureInfo.textContent = '已選第 1 點，請點擊第 2 點';
+        else {
+          const p1 = measurePoints[0], p2 = measurePoints[1];
+          measureInfo.textContent = `點對點距離：${formatDist(p1.distanceTo(p2))}`;
           deltaXEl.textContent = formatDist(Math.abs(p2.x - p1.x));
           deltaYEl.textContent = formatDist(Math.abs(p2.y - p1.y));
           deltaZEl.textContent = formatDist(Math.abs(p2.z - p1.z));
-          measureDeltas.classList.remove('hidden');
-          measureDeltas.classList.add('flex');
+          measureDeltas.classList.remove('hidden'); measureDeltas.classList.add('flex');
         }
       } else if (measureMode === 'f2f') {
-        if (measureFaces.length === 0) {
-          measureInfo.textContent = '點擊第 1 個平面以量測面對面距離';
-        } else if (measureFaces.length === 1) {
-          measureInfo.textContent = '已選第 1 個平面，請點擊第 2 個平面';
-        } else {
-          const f1 = measureFaces[0];
-          const f2 = measureFaces[1];
+        if (measureFaces.length === 0) measureInfo.textContent = '點擊第 1 個平面以量測面對面距離';
+        else if (measureFaces.length === 1) measureInfo.textContent = '已選第 1 個平面，請點擊第 2 個平面';
+        else {
+          const f1 = measureFaces[0], f2 = measureFaces[1];
           const dot = THREE.MathUtils.clamp(Math.abs(f1.normal.dot(f2.normal)), 0, 1);
           if (dot > 0.995) {
-            // 兩平面平行：計算垂直間距
             const diff = new THREE.Vector3().subVectors(f2.point, f1.point);
-            const perpDist = Math.abs(diff.dot(f1.normal));
-            measureInfo.textContent = `平行面對面距離：${formatDist(perpDist)}`;
+            measureInfo.textContent = `平行面對面距離：${formatDist(Math.abs(diff.dot(f1.normal)))}`;
             const proj = f1.normal.clone().multiplyScalar(diff.dot(f1.normal));
             deltaXEl.textContent = formatDist(Math.abs(proj.x));
             deltaYEl.textContent = formatDist(Math.abs(proj.y));
             deltaZEl.textContent = formatDist(Math.abs(proj.z));
-            measureDeltas.classList.remove('hidden');
-            measureDeltas.classList.add('flex');
+            measureDeltas.classList.remove('hidden'); measureDeltas.classList.add('flex');
           } else {
             measureInfo.textContent = '所選兩平面不平行，請選擇兩平行平面';
           }
         }
       } else if (measureMode === 'l2l') {
-        if (measureLines.length === 0) {
-          measureInfo.textContent = '點擊第 1 條邊線以量測線對線最短距離';
-        } else if (measureLines.length === 1) {
-          measureInfo.textContent = '已選第 1 條邊線，請點擊第 2 條邊線';
-        } else {
-          const l1 = measureLines[0];
-          const l2 = measureLines[1];
-          const res = closestPointsBetweenSegments(l1.start, l1.end, l2.start, l2.end);
+        if (measureLines.length === 0) measureInfo.textContent = '點擊第 1 條邊線以量測線對線最短距離';
+        else if (measureLines.length === 1) measureInfo.textContent = '已選第 1 條邊線，請點擊第 2 條邊線';
+        else {
+          const res = closestPointsBetweenSegments(measureLines[0].start, measureLines[0].end, measureLines[1].start, measureLines[1].end);
           measureInfo.textContent = `線對線最短距離：${formatDist(res.dist)}`;
           deltaXEl.textContent = formatDist(Math.abs(res.p2.x - res.p1.x));
           deltaYEl.textContent = formatDist(Math.abs(res.p2.y - res.p1.y));
           deltaZEl.textContent = formatDist(Math.abs(res.p2.z - res.p1.z));
-          measureDeltas.classList.remove('hidden');
-          measureDeltas.classList.add('flex');
+          measureDeltas.classList.remove('hidden'); measureDeltas.classList.add('flex');
         }
       } else if (measureMode === 'hole') {
-        if (measureHoles.length === 0) {
-          measureInfo.textContent = '點擊圓柱面或圓孔邊緣以量測孔徑與圓心距';
-        } else if (measureHoles.length === 1) {
+        if (measureHoles.length === 0) measureInfo.textContent = '點擊圓柱面或圓孔邊緣以量測孔徑與圓心距';
+        else if (measureHoles.length === 1) {
           const h1 = measureHoles[0];
           measureInfo.textContent = `直徑 Ø：${formatDist(h1.radius * 2)}（半徑 R：${formatDist(h1.radius)}）— 可再點第 2 孔量圓心距`;
         } else {
-          const h1 = measureHoles[0];
-          const h2 = measureHoles[1];
-          const cDist = h1.center.distanceTo(h2.center);
-          measureInfo.textContent = `Ø1: ${formatDist(h1.radius * 2)} ｜ Ø2: ${formatDist(h2.radius * 2)} ｜ 圓心距：${formatDist(cDist)}`;
+          const h1 = measureHoles[0], h2 = measureHoles[1];
+          measureInfo.textContent = `Ø1: ${formatDist(h1.radius * 2)} ｜ Ø2: ${formatDist(h2.radius * 2)} ｜ 圓心距：${formatDist(h1.center.distanceTo(h2.center))}`;
           deltaXEl.textContent = formatDist(Math.abs(h2.center.x - h1.center.x));
           deltaYEl.textContent = formatDist(Math.abs(h2.center.y - h1.center.y));
           deltaZEl.textContent = formatDist(Math.abs(h2.center.z - h1.center.z));
-          measureDeltas.classList.remove('hidden');
-          measureDeltas.classList.add('flex');
+          measureDeltas.classList.remove('hidden'); measureDeltas.classList.add('flex');
         }
       }
     }
 
     function clearMeasure() {
-      measurePoints = [];
-      measureFaces = [];
-      measureLines = [];
-      measureHoles = [];
-      while (measureGroup.children.length > 0) {
-        measureGroup.remove(measureGroup.children[0]);
-      }
+      measurePoints = []; measureFaces = []; measureLines = []; measureHoles = [];
+      while (measureGroup.children.length > 0) measureGroup.remove(measureGroup.children[0]);
       updateMeasureResultText();
     }
 
@@ -1817,8 +1790,6 @@
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-
-    // 防止旋轉/平移視角時誤觸下點：記錄 pointerdown 螢幕座標
     let pointerDownPos = { x: 0, y: 0 };
 
     renderer.domElement.addEventListener('pointermove', (e) => {
@@ -1834,41 +1805,36 @@
 
       if (measureEnabled && hits.length > 0) {
         clearHoverPreview();
+        snapIndicator.visible = false;
         if (measureMode === 'p2p') {
           const snapped = getSnappedPoint(hits[0]);
-          if (snapped) {
-            snapIndicator.visible = false;
-            hoverPreviewGroup.add(createHighlightPoint(snapped.point, 3.2, 0x22D3EE, 999));
-          } else {
-            snapIndicator.visible = false;
-          }
+          if (snapped) hoverPreviewGroup.add(createHighlightPoint(snapped.point, 3.2, 0x22D3EE, 999));
         } else if (measureMode === 'l2l') {
-          snapIndicator.visible = false;
           const edge = getNearestEdge(hits[0]);
           if (edge) {
             const tube = createHighlightEdgeTube(edge.start, edge.end, 0.95, 0x22D3EE, 998);
             if (tube) hoverPreviewGroup.add(tube);
           }
         } else if (measureMode === 'f2f') {
-          snapIndicator.visible = false;
           const fMesh = buildCoplanarFaceHighlight(hits[0], 0x22D3EE, 0.55);
           if (fMesh) hoverPreviewGroup.add(fMesh);
         } else if (measureMode === 'hole') {
-          snapIndicator.visible = false;
           const hole = detectHoleFromHit(hits[0]);
           if (hole) {
             const ring = new THREE.Mesh(
               new THREE.RingGeometry(Math.max(hole.radius - 0.6, 0.2), hole.radius + 0.6, 36),
-              new THREE.MeshBasicMaterial({ color: 0x0D9488, side: THREE.DoubleSide, depthTest: false })
+              new THREE.MeshBasicMaterial({ color: 0x0D9488, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.9 })
             );
             ring.position.copy(hole.center);
             ring.lookAt(hole.center.clone().add(hole.axis));
+            ring.renderOrder = 999;
             hoverPreviewGroup.add(ring);
             const cDot = new THREE.Mesh(
               new THREE.SphereGeometry(2.0, 12, 12),
               new THREE.MeshBasicMaterial({ color: 0x0D9488, depthTest: false })
             );
             cDot.position.copy(hole.center);
+            cDot.renderOrder = 1000;
             hoverPreviewGroup.add(cDot);
           }
         }
@@ -1882,7 +1848,6 @@
       pointerDownPos.x = e.clientX;
       pointerDownPos.y = e.clientY;
 
-      // 任意拖曳模式：直接按住已選取的零件拖曳
       if (moveEnabled && currentMoveMode === 'free' && selectedMoveMeshes.length > 0) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1901,7 +1866,6 @@
         }
       }
 
-      // eDrawings 風格：直接按住 3D 剖面框拖曳推拉切割位置
       if (sectionEnabled && !measureEnabled && !moveEnabled) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1947,19 +1911,12 @@
     });
 
     window.addEventListener('pointerup', () => {
-      if (isFreeDragging) {
-        isFreeDragging = false;
-        controls.enabled = true;
-      }
-      if (isDraggingSection) {
-        isDraggingSection = false;
-        controls.enabled = true;
-      }
+      if (isFreeDragging) { isFreeDragging = false; controls.enabled = true; }
+      if (isDraggingSection) { isDraggingSection = false; controls.enabled = true; }
     });
 
     renderer.domElement.addEventListener('pointerup', (e) => {
       if (!measureEnabled && !moveEnabled) return;
-      // 拖曳超過 14px 視為旋轉/平移視角，不觸發點擊選取或量測下點（避免手機輕點誤判）
       const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (moveDist > 14) return;
 
@@ -1979,15 +1936,10 @@
       if (moveEnabled) {
         const target = hits[0].object;
         const idx = selectedMoveMeshes.indexOf(target);
-        if (idx === -1) {
-          selectedMoveMeshes.push(target);
-        } else {
-          selectedMoveMeshes.splice(idx, 1);
-        }
+        if (idx === -1) selectedMoveMeshes.push(target);
+        else selectedMoveMeshes.splice(idx, 1);
         syncMovePivot();
-        moveInputX.value = 0;
-        moveInputY.value = 0;
-        moveInputZ.value = 0;
+        moveInputX.value = 0; moveInputY.value = 0; moveInputZ.value = 0;
         return;
       }
 
@@ -1998,12 +1950,10 @@
           const normal = getWorldFaceNormal(hits[0]);
           measureFaces.push({ point: pt, normal });
 
-          // 點選後將整個共面以明顯色高亮（第 1 面亮黃、第 2 面亮紅）
           const faceColor = measureFaces.length === 1 ? 0xFACC15 : 0xF43F5E;
           const selectedFaceMesh = buildCoplanarFaceHighlight(hits[0], faceColor, 0.5);
-          if (selectedFaceMesh) {
-            measureGroup.add(selectedFaceMesh);
-          } else {
+          if (selectedFaceMesh) measureGroup.add(selectedFaceMesh);
+          else {
             const disc = new THREE.Mesh(
               new THREE.RingGeometry(1.5, 5.5, 24),
               new THREE.MeshBasicMaterial({ color: faceColor, side: THREE.DoubleSide, depthTest: false })
@@ -2015,8 +1965,7 @@
           }
 
           if (measureFaces.length === 2) {
-            const f1 = measureFaces[0];
-            const f2 = measureFaces[1];
+            const f1 = measureFaces[0], f2 = measureFaces[1];
             const dot = THREE.MathUtils.clamp(Math.abs(f1.normal.dot(f2.normal)), 0, 1);
             if (dot > 0.995) {
               const diff = new THREE.Vector3().subVectors(f2.point, f1.point);
@@ -2026,10 +1975,8 @@
               if (connTube) measureGroup.add(connTube);
               measureGroup.add(createHighlightPoint(f1.point, 2.6, 0xFACC15, 999));
               measureGroup.add(createHighlightPoint(projEnd, 2.6, 0xF43F5E, 999));
-
-              const mid = new THREE.Vector3().addVectors(f1.point, projEnd).multiplyScalar(0.5);
               const label = makeMeasureLabelSprite(formatDist(Math.abs(signedDist)));
-              label.position.copy(mid);
+              label.position.copy(new THREE.Vector3().addVectors(f1.point, projEnd).multiplyScalar(0.5));
               measureGroup.add(label);
             }
           }
@@ -2042,10 +1989,7 @@
           const edge = getNearestEdge(hits[0]);
           if (!edge) return;
           measureLines.push(edge);
-
-          // 選取後整條粗亮反白固定留存
-          const selColor = measureLines.length === 1 ? 0xFACC15 : 0xF43F5E;
-          const selTube = createHighlightEdgeTube(edge.start, edge.end, 1.05, selColor, 999);
+          const selTube = createHighlightEdgeTube(edge.start, edge.end, 1.05, measureLines.length === 1 ? 0xFACC15 : 0xF43F5E, 999);
           if (selTube) measureGroup.add(selTube);
 
           if (measureLines.length === 2) {
@@ -2054,10 +1998,8 @@
             if (connTube) measureGroup.add(connTube);
             addMeasureMarker(res.p1, 0x0F766E);
             addMeasureMarker(res.p2, 0x0F766E);
-
-            const mid = new THREE.Vector3().addVectors(res.p1, res.p2).multiplyScalar(0.5);
             const label = makeMeasureLabelSprite(formatDist(res.dist));
-            label.position.copy(mid);
+            label.position.copy(new THREE.Vector3().addVectors(res.p1, res.p2).multiplyScalar(0.5));
             measureGroup.add(label);
           }
           updateMeasureResultText();
@@ -2067,16 +2009,13 @@
         if (measureMode === 'hole') {
           if (measureHoles.length >= 2) clearMeasure();
           const hole = detectHoleFromHit(hits[0]);
-          if (!hole) {
-            showToast('未偵測到圓柱面，請點擊圓孔或圓柱側面');
-            return;
-          }
+          if (!hole) { showToast('未偵測到圓柱面，請點擊圓孔或圓柱側面'); return; }
           measureHoles.push(hole);
           addMeasureMarker(hole.center, 0xE11D48);
 
           const ring = new THREE.Mesh(
             new THREE.RingGeometry(Math.max(hole.radius - 0.6, 0.2), hole.radius + 0.6, 36),
-            new THREE.MeshBasicMaterial({ color: 0x0F766E, side: THREE.DoubleSide, depthTest: false })
+            new THREE.MeshBasicMaterial({ color: 0x0F766E, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.95 })
           );
           ring.position.copy(hole.center);
           ring.lookAt(hole.center.clone().add(hole.axis));
@@ -2084,13 +2023,14 @@
           measureGroup.add(ring);
 
           if (measureHoles.length === 2) {
-            const lineGeo = new THREE.BufferGeometry().setFromPoints([measureHoles[0].center, measureHoles[1].center]);
-            const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0x0F766E, depthTest: false }));
+            const line = new THREE.Line(
+              new THREE.BufferGeometry().setFromPoints([measureHoles[0].center, measureHoles[1].center]),
+              new THREE.LineBasicMaterial({ color: 0x0F766E, depthTest: false })
+            );
             line.renderOrder = 998;
             measureGroup.add(line);
-            const mid = new THREE.Vector3().addVectors(measureHoles[0].center, measureHoles[1].center).multiplyScalar(0.5);
             const label = makeMeasureLabelSprite(formatDist(measureHoles[0].center.distanceTo(measureHoles[1].center)));
-            label.position.copy(mid);
+            label.position.copy(new THREE.Vector3().addVectors(measureHoles[0].center, measureHoles[1].center).multiplyScalar(0.5));
             measureGroup.add(label);
           } else {
             const label = makeMeasureLabelSprite(`Ø ${formatDist(hole.radius * 2)}`);
@@ -2102,31 +2042,24 @@
         }
 
         const snapped = getSnappedPoint(hits[0]);
-        if (!snapped) {
-          showToast('請點擊零件的端點（頂點）');
-          return;
-        }
+        if (!snapped) { showToast('請點擊零件的端點（頂點）'); return; }
         const pt = snapped.point;
         if (measurePoints.length >= 2) clearMeasure();
         measurePoints.push(pt);
-        const ptColor = measurePoints.length === 1 ? 0xFACC15 : 0xF43F5E;
-        measureGroup.add(createHighlightPoint(pt, 3.0, ptColor, 999));
+        measureGroup.add(createHighlightPoint(pt, 3.0, measurePoints.length === 1 ? 0xFACC15 : 0xF43F5E, 999));
 
         if (measurePoints.length === 2) {
           const prev = measurePoints[0];
           const connTube = createHighlightEdgeTube(prev, pt, 0.65, 0x0F766E, 998);
           if (connTube) measureGroup.add(connTube);
-
-          const mid = new THREE.Vector3().addVectors(prev, pt).multiplyScalar(0.5);
           const label = makeMeasureLabelSprite(formatDist(prev.distanceTo(pt)));
-          label.position.copy(mid);
+          label.position.copy(new THREE.Vector3().addVectors(prev, pt).multiplyScalar(0.5));
           measureGroup.add(label);
         }
         updateMeasureResultText();
       }
     });
 
-    // STEP / IGES 載入
     async function loadCadFile(file) {
       showToast(`正在讀取 ${file.name} ...`);
       try {
@@ -2167,7 +2100,6 @@
       fileInput.value = '';
     });
 
-    // 拖曳上傳
     window.addEventListener('dragover', (e) => { e.preventDefault(); dropOverlay.classList.remove('hidden'); dropOverlay.classList.add('flex'); });
     window.addEventListener('dragleave', (e) => { if (e.relatedTarget === null) { dropOverlay.classList.add('hidden'); dropOverlay.classList.remove('flex'); } });
     window.addEventListener('drop', (e) => {
@@ -2177,15 +2109,6 @@
       if (e.dataTransfer.files[0]) loadCadFile(e.dataTransfer.files[0]);
     });
 
-    // 顯示模式循環
-    btnDisplayMode.addEventListener('click', () => {
-      if (displayMode === 'shadedEdges') { displayMode = 'shaded'; labelDisplayMode.textContent = '著色'; }
-      else if (displayMode === 'shaded') { displayMode = 'wireframe'; labelDisplayMode.textContent = '線框'; }
-      else { displayMode = 'shadedEdges'; labelDisplayMode.textContent = '邊線'; }
-      applyStyleAll();
-    });
-
-    // 多色 / 原色與色票
     btnColorMode.addEventListener('click', () => {
       colorMode = colorMode === 'multi' ? 'mono' : 'multi';
       labelColorMode.textContent = colorMode === 'multi' ? '多色' : '原色';
@@ -2207,11 +2130,10 @@
       });
     });
 
-    // 剖面
     btnSection.addEventListener('click', () => {
       sectionEnabled = !sectionEnabled;
-      sectionBar.classList.toggle('hidden', !sectionEnabled);
-      sectionBar.classList.toggle('flex', sectionEnabled);
+      sectionBar?.classList.toggle('hidden', !sectionEnabled);
+      sectionBar?.classList.toggle('flex', sectionEnabled);
       btnSection.classList.toggle('bg-cadAccentSoft', sectionEnabled);
       btnSection.classList.toggle('text-cadAccent', sectionEnabled);
       applyStyleAll();
@@ -2227,29 +2149,17 @@
         updateClipPlane();
       });
     });
-    sectionInput.addEventListener('input', () => {
+    sectionInput?.addEventListener('input', () => {
       const raw = parseFloat(sectionInput.value);
       if (Number.isNaN(raw)) return;
       sectionOffsetMm = measureUnit === 'in' ? raw * 25.4 : raw;
       updateClipPlane();
     });
-    btnSectionMinus.addEventListener('click', () => {
-      const stepMm = measureUnit === 'in' ? 2.54 : 5;
-      sectionOffsetMm -= stepMm;
-      updateClipPlane();
-    });
-    btnSectionPlus.addEventListener('click', () => {
-      const stepMm = measureUnit === 'in' ? 2.54 : 5;
-      sectionOffsetMm += stepMm;
-      updateClipPlane();
-    });
-    btnSectionZero.addEventListener('click', () => {
-      sectionOffsetMm = 0;
-      updateClipPlane();
-    });
-    btnSectionFlip.addEventListener('click', () => { sectionFlip *= -1; updateClipPlane(); });
+    btnSectionMinus?.addEventListener('click', () => { sectionOffsetMm -= (measureUnit === 'in' ? 2.54 : 5); updateClipPlane(); });
+    btnSectionPlus?.addEventListener('click', () => { sectionOffsetMm += (measureUnit === 'in' ? 2.54 : 5); updateClipPlane(); });
+    btnSectionZero?.addEventListener('click', () => { sectionOffsetMm = 0; updateClipPlane(); });
+    btnSectionFlip?.addEventListener('click', () => { sectionFlip *= -1; updateClipPlane(); });
 
-    // 爆炸圖
     btnExplode.addEventListener('click', () => {
       const open = explodeBar.classList.contains('hidden');
       explodeBar.classList.toggle('hidden', !open);
@@ -2269,7 +2179,6 @@
     });
     btnExplodeReset.addEventListener('click', () => { explodeSlider.value = 0; explodeSlider.dispatchEvent(new Event('input')); });
 
-    // 量測
     btnMeasure.addEventListener('click', () => {
       measureEnabled = !measureEnabled;
       btnMeasure.classList.toggle('bg-cadAccentSoft', measureEnabled);
@@ -2285,7 +2194,6 @@
     btnUnitMm.addEventListener('click', () => setMeasureUnit('mm'));
     btnUnitIn.addEventListener('click', () => setMeasureUnit('in'));
 
-    // 移動
     btnMove.addEventListener('click', () => {
       moveEnabled = !moveEnabled;
       btnMove.classList.toggle('bg-cadAccentSoft', moveEnabled);
@@ -2303,22 +2211,9 @@
           b.className = `movemode-btn px-2.5 py-1 text-xs font-medium rounded-lg transition ${act ? 'bg-white text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
         });
         syncMovePivot();
-        if (currentMoveMode === 'both') {
-          showToast('eDrawings 模式：抓箭頭平移、抓圓環旋轉');
-        } else if (currentMoveMode === 'free') {
-          showToast('任意拖曳：先點擊選取零件，再直接按住拖曳');
-        }
+        if (currentMoveMode === 'both') showToast('eDrawings 模式：抓箭頭平移、抓圓環旋轉');
+        else if (currentMoveMode === 'free') showToast('任意拖曳：先點擊選取零件，再直接按住拖曳');
       });
-    });
-    window.addEventListener('keydown', (e) => {
-      if (moveEnabled && currentMoveMode === 'both' && e.key === 'Shift') {
-        transformControl.setMode('rotate');
-      }
-    });
-    window.addEventListener('keyup', (e) => {
-      if (moveEnabled && currentMoveMode === 'both' && e.key === 'Shift') {
-        transformControl.setMode('translate');
-      }
     });
     btnMoveClearSel.addEventListener('click', clearMoveSelection);
     btnMoveResetAll.addEventListener('click', () => {
@@ -2327,28 +2222,16 @@
         m.rotation.set(0, 0, 0);
       });
       clearMoveSelection();
-      moveInputX.value = 0;
-      moveInputY.value = 0;
-      moveInputZ.value = 0;
+      moveInputX.value = 0; moveInputY.value = 0; moveInputZ.value = 0;
       showToast('所有零件已歸位');
     });
-
     btnMoveApply.addEventListener('click', () => {
-      if (selectedMoveMeshes.length === 0) {
-        showToast('請先點擊要移動的零件');
-        return;
-      }
+      if (selectedMoveMeshes.length === 0) { showToast('請先點擊要移動的零件'); return; }
       const rawX = parseFloat(moveInputX.value) || 0;
       const rawY = parseFloat(moveInputY.value) || 0;
       const rawZ = parseFloat(moveInputZ.value) || 0;
-
       if (currentMoveMode === 'rotate') {
-        const euler = new THREE.Euler(
-          THREE.MathUtils.degToRad(rawX),
-          THREE.MathUtils.degToRad(rawY),
-          THREE.MathUtils.degToRad(rawZ)
-        );
-        const q = new THREE.Quaternion().setFromEuler(euler);
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(rawX), THREE.MathUtils.degToRad(rawY), THREE.MathUtils.degToRad(rawZ)));
         const pivotCenter = movePivot.position.clone();
         selectedMoveMeshes.forEach((m) => {
           m.position.sub(pivotCenter).applyQuaternion(q).add(pivotCenter);
@@ -2365,25 +2248,19 @@
         showToast(`已平移 (${rawX}, ${rawY}, ${rawZ}) ${measureUnit}`);
       }
       syncMovePivot();
-      moveInputX.value = 0;
-      moveInputY.value = 0;
-      moveInputZ.value = 0;
+      moveInputX.value = 0; moveInputY.value = 0; moveInputZ.value = 0;
     });
 
-    // 全圖與截圖
     btnFit.addEventListener('click', fitCameraToModel);
     btnShot.addEventListener('click', () => {
       const oldBg = scene.background;
       scene.background = null;
       renderer.render(scene, activeCamera);
 
-      // 自動裁切透明邊界，讓截圖保留模型最佳比例與適度留白
       const srcCanvas = renderer.domElement;
-      const w = srcCanvas.width;
-      const h = srcCanvas.height;
+      const w = srcCanvas.width, h = srcCanvas.height;
       const tmpCanvas = document.createElement('canvas');
-      tmpCanvas.width = w;
-      tmpCanvas.height = h;
+      tmpCanvas.width = w; tmpCanvas.height = h;
       const tmpCtx = tmpCanvas.getContext('2d');
       tmpCtx.drawImage(srcCanvas, 0, 0);
 
@@ -2402,14 +2279,12 @@
       }
 
       if (maxX >= minX && maxY >= minY) {
-        const contentW = maxX - minX + 1;
-        const contentH = maxY - minY + 1;
+        const contentW = maxX - minX + 1, contentH = maxY - minY + 1;
         const pad = Math.round(Math.max(contentW, contentH) * 0.08);
         const outCanvas = document.createElement('canvas');
         outCanvas.width = contentW + pad * 2;
         outCanvas.height = contentH + pad * 2;
-        const outCtx = outCanvas.getContext('2d');
-        outCtx.drawImage(srcCanvas, minX, minY, contentW, contentH, pad, pad, contentW, contentH);
+        outCanvas.getContext('2d').drawImage(srcCanvas, minX, minY, contentW, contentH, pad, pad, contentW, contentH);
         exportPreviewImg.src = outCanvas.toDataURL('image/png');
       } else {
         exportPreviewImg.src = srcCanvas.toDataURL('image/png');
@@ -2441,15 +2316,7 @@
       a.click();
       showToast('已觸發下載（若預覽視窗無反應，請長按圖片或按右鍵另存）');
     });
-    btnExportDownload.addEventListener('click', () => {
-      const a = document.createElement('a');
-      a.href = exportPreviewImg.src;
-      a.download = 'cad-transparent.png';
-      a.click();
-      showToast('若無反應，請改點「複製圖片」或「開新分頁原圖」');
-    });
 
-    // 模型結構面板
     btnParts.addEventListener('click', () => {
       const open = partsPanel.classList.contains('hidden');
       partsPanel.classList.toggle('hidden', !open);
@@ -2458,10 +2325,7 @@
     });
     btnPartsRestore.addEventListener('click', () => {
       if (deletedMeshes.length === 0) return;
-      deletedMeshes.forEach(({ mesh, parent }) => {
-        parent.add(mesh);
-        mesh.visible = true;
-      });
+      deletedMeshes.forEach(({ mesh, parent }) => { parent.add(mesh); mesh.visible = true; });
       const count = deletedMeshes.length;
       deletedMeshes = [];
       updateRestoreButton();
@@ -2474,8 +2338,7 @@
       rebuildPartsList();
     });
     btnPartsClearAll.addEventListener('click', () => {
-      const currentChildren = [...modelGroup.children];
-      currentChildren.forEach((child) => {
+      [...modelGroup.children].forEach((child) => {
         deletedMeshes.push({ mesh: child, parent: modelGroup });
         modelGroup.remove(child);
       });
@@ -2487,9 +2350,8 @@
       showToast('已清空零件（可點「還原」復原）');
     });
 
-    // 視角切換
-    btnProjOrtho.addEventListener('click', () => setProjectionMode('ortho'));
-    btnProjPersp.addEventListener('click', () => setProjectionMode('persp'));
+    btnProjOrtho?.addEventListener('click', () => setProjectionMode('ortho'));
+    btnProjPersp?.addEventListener('click', () => setProjectionMode('persp'));
     btnViewToggle.addEventListener('click', () => {
       const open = viewDropdown.classList.contains('hidden');
       viewDropdown.classList.toggle('hidden', !open);
@@ -2513,7 +2375,6 @@
       });
     });
 
-    // Resize
     window.addEventListener('resize', () => {
       const nw = container.clientWidth || window.innerWidth;
       const nh = container.clientHeight || window.innerHeight;
@@ -2527,7 +2388,6 @@
       renderer.setSize(nw, nh);
     });
 
-    // 啟動
     createTab('簡易機構示意', createDemoModel());
 
     function animate() {
@@ -2536,8 +2396,10 @@
       renderer.render(scene, activeCamera);
       triadAxes.quaternion.copy(activeCamera.quaternion).invert();
       triadRenderer.render(triadScene, triadCamera);
-      vcCube.quaternion.copy(activeCamera.quaternion).invert();
-      vcRenderer.render(vcScene, vcCamera);
+      if (typeof vcCube !== 'undefined' && vcCube) {
+        vcCube.quaternion.copy(activeCamera.quaternion).invert();
+        vcRenderer.render(vcScene, vcCamera);
+      }
     }
     animate();
   </script>
