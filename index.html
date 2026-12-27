@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Leo CAD Viewer</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFFFFF'/%3E%3C!-- 內部湖水綠 3D 線框 --%3E%3Cpath d='M32 13v11M32 24l11 6.4v12.8L32 49.6l-11-6.4V30.4L32 24z' fill='none' stroke='%230F766E' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M21 43.2l-6.5 3.8M43 43.2l6.5 3.8M32 36.8v12.8' fill='none' stroke='%230F766E' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C!-- 外部深灰立方體輪廓 --%3E%3Cpath d='M16 49l-3.5-2A3 3 0 0 1 11 44.4V20.6a3 3 0 0 1 1.5-2.6l18-10.4a3 3 0 0 1 3 0l18 10.4a3 3 0 0 1 1.5 2.6v23.8a3 3 0 0 1-1.5 2.6L48 49' fill='none' stroke='%23222222' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12 19.5L32 31l20-11.5M32 31v18.5' fill='none' stroke='%23222222' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C!-- Leo 字樣 --%3E%3Crect x='14' y='44' width='36' height='15' rx='3' fill='%23FFFFFF'/%3E%3Ctext x='32' y='56.5' text-anchor='middle' font-family='Inter,Arial,sans-serif' font-weight='800' font-size='16' letter-spacing='-0.5' fill='%23222222'%3ELeo%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFFFFF'/%3E%3C!-- 放大加粗的外部深灰 3D 立方體 --%3E%3Cpath d='M32 6L55 19v26L32 58 9 45V19L32 6z' fill='%23F0FDFA' stroke='%231E293B' stroke-width='5' stroke-linejoin='round'/%3E%3C!-- 內部粗湖水綠 Y 軸投影線 --%3E%3Cpath d='M9 19l23 13 23-13M32 32v26' fill='none' stroke='%230F766E' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -338,7 +338,7 @@
       </div>
     </div>
 
-    <!-- 顯示模式下拉式選單：帶邊塗彩 / 塗彩 / 線框（純圖示 + 懸停提示） -->
+    <!-- 顯示模式下拉式選單：帶邊塗彩 / 塗彩 / 移除隱藏線（純圖示 + 懸停提示） -->
     <div class="relative flex flex-col items-center">
       <button id="btn-display-mode" title="顯示樣式" class="flex items-center gap-1.5 sm:gap-2 text-slate-700 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl hover:bg-slate-200/60 transition">
         <svg id="icon-display-mode" class="w-8 h-8 sm:w-9 sm:h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
