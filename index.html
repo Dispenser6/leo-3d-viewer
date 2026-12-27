@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Minimal CAD Viewer — 極簡 3D 檢視器</title>
+  <title>Leo CAD Viewer</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -216,6 +216,16 @@
       </svg>
       <span class="text-xs sm:text-[13px] font-medium mt-1 leading-none">截圖</span>
     </button>
+
+    <!-- 匯出單檔分享版 HTML -->
+    <button id="btn-share-html" title="匯出免安裝單檔檢視器 (.html)" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 border border-transparent transition">
+      <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+        <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+        <polyline points="16 6 12 2 8 6" />
+        <line x1="12" y1="2" x2="12" y2="15" />
+      </svg>
+      <span class="text-xs sm:text-[13px] font-medium mt-1 leading-none">分享</span>
+    </button>
   </aside>
 
   <!-- 左下角彈出式零件樹（模型結構）面板 -->
@@ -239,8 +249,8 @@
   <!-- 上方正中間視角切換膠囊 + 顯示模式切換按鈕 -->
   <section class="fixed top-12 sm:top-14 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 sm:gap-3">
     <div class="relative flex flex-col items-center">
-      <button id="btn-view-toggle" title="視角方位" class="flex items-center gap-1.5 sm:gap-2 bg-white/90 hover:bg-white backdrop-blur-md border border-slate-200/90 px-3.5 py-2 sm:px-4.5 sm:py-2.5 rounded-xl sm:rounded-2xl shadow-md transition">
-        <svg class="w-6 h-6 sm:w-7 sm:h-7 text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <button id="btn-view-toggle" title="視角方位" class="flex items-center gap-1.5 sm:gap-2 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl hover:bg-slate-200/60 transition">
+        <svg class="w-8 h-8 sm:w-9 sm:h-9 text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
           <path d="M5 10L10 6H19V15L14 19H5V10Z" fill="currentColor" fill-opacity="0.08"/>
           <path d="M5 10H14V19M14 10L19 6"/>
           <path d="M12 2.5V6.5M10.5 5L12 6.5L13.5 5"/>
@@ -252,6 +262,28 @@
       </button>
 
       <div id="view-dropdown" class="hidden absolute top-full mt-2 left-1/2 -translate-x-1/2 w-max z-30 bg-white/95 backdrop-blur-md border border-slate-200/90 p-2.5 rounded-2xl shadow-lg">
+        <!-- 正交 / 遠近透視 切換（純圖示 + 懸停中文提示） -->
+        <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl mb-2">
+          <button id="btn-proj-ortho" title="正交" aria-label="正交" class="proj-btn flex-1 py-1.5 flex items-center justify-center rounded-lg transition bg-cadAccentSoft text-cadAccent shadow-sm">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+              <!-- 正交立方體：平行投影、前後等大 -->
+              <rect x="4" y="8" width="11" height="11" fill="currentColor" fill-opacity="0.12" />
+              <path d="M4 8l5-4h11v11l-5 4" />
+              <path d="M15 8l5-4" />
+            </svg>
+          </button>
+          <button id="btn-proj-persp" title="遠近透視" aria-label="遠近透視" class="proj-btn flex-1 py-1.5 flex items-center justify-center rounded-lg transition text-slate-600 hover:text-slate-800">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+              <!-- 遠近透視：前大後小、向右後方延伸的立體方塊 -->
+              <!-- 正面 -->
+              <rect x="4" y="9" width="10" height="10" fill="currentColor" fill-opacity="0.18" />
+              <!-- 頂面（向右上收斂） -->
+              <polygon points="4,9 11,4 19,4 14,9" fill="currentColor" fill-opacity="0.08" />
+              <!-- 右側面（向右上收斂） -->
+              <polygon points="14,9 19,4 19,12 14,19" fill="currentColor" fill-opacity="0.32" />
+            </svg>
+          </button>
+        </div>
         <div class="grid grid-cols-4 gap-1.5">
           <div></div>
           <button data-view="top" title="頂視圖" class="view-btn w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
@@ -307,8 +339,8 @@
 
     <!-- 顯示模式下拉式選單：帶邊塗彩 / 塗彩 / 線框（純圖示 + 懸停提示） -->
     <div class="relative flex flex-col items-center">
-      <button id="btn-display-mode" title="顯示樣式" class="flex items-center gap-1.5 sm:gap-2 bg-white/90 hover:bg-white backdrop-blur-md border border-slate-200/90 text-slate-700 px-3.5 py-2 sm:px-4.5 sm:py-2.5 rounded-xl sm:rounded-2xl shadow-md transition">
-        <svg id="icon-display-mode" class="w-6 h-6 sm:w-7 sm:h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+      <button id="btn-display-mode" title="顯示樣式" class="flex items-center gap-1.5 sm:gap-2 text-slate-700 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl hover:bg-slate-200/60 transition">
+        <svg id="icon-display-mode" class="w-8 h-8 sm:w-9 sm:h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
           <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="currentColor" fill-opacity="0.22" />
           <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
         </svg>
@@ -331,11 +363,10 @@
             <path d="M20 7.5L12 12v9l8-4.5v-9z" fill="currentColor" fill-opacity="0.88" />
           </svg>
         </button>
-        <button data-dmode="wireframe" title="線框" aria-label="線框" class="dmode-btn w-10 h-10 flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 transition">
+        <button data-dmode="wireframe" title="移除隱藏線" aria-label="移除隱藏線" class="dmode-btn w-10 h-10 flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 transition">
           <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
             <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
             <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
-            <path d="M12 3v9M4 16.5L12 12l8 4.5" stroke-dasharray="2 2" stroke-opacity="0.55" />
           </svg>
         </button>
       </div>
@@ -521,6 +552,7 @@
     const viewChevron = document.getElementById('view-chevron');
     const btnFit = document.getElementById('btn-fit');
     const btnShot = document.getElementById('btn-shot');
+    const btnShareHtml = document.getElementById('btn-share-html');
     const exportModal = document.getElementById('export-modal');
     const exportPreviewImg = document.getElementById('export-preview-img');
     const btnExportClose = document.getElementById('btn-export-close');
@@ -739,16 +771,16 @@
       });
     }
 
-    // 顯示模式下拉式選單：帶邊塗彩 / 塗彩 / 線框
+    // 顯示模式下拉式選單：帶邊塗彩 / 塗彩 / 移除隱藏線
     const displayModeLabels = {
       shadedEdges: '帶邊塗彩',
       shaded: '塗彩',
-      wireframe: '線框'
+      wireframe: '移除隱藏線'
     };
     const displayModeIcons = {
       shadedEdges: `<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />`,
       shaded: `<path d="M12 3l8 4.5L12 12 4 7.5 12 3z" fill="currentColor" fill-opacity="0.35" /><path d="M4 7.5L12 12v9l-8-4.5v-9z" fill="currentColor" fill-opacity="0.6" /><path d="M20 7.5L12 12v9l8-4.5v-9z" fill="currentColor" fill-opacity="0.88" />`,
-      wireframe: `<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /><path d="M12 3v9M4 16.5L12 12l8 4.5" stroke="currentColor" stroke-width="1.7" stroke-dasharray="2 2" stroke-opacity="0.55" />`
+      wireframe: `<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />`
     };
 
     function setDisplayMode(mode) {
@@ -1130,43 +1162,56 @@
       const mesh = hit.object;
       const posAttr = mesh.geometry?.attributes?.position;
       if (!posAttr || !hit.face) return null;
-
-      const worldPt = hit.point;
-      const vThreshold = 28.0;
       const indices = [hit.face.a, hit.face.b, hit.face.c];
-      const verts = indices.map((idx) => new THREE.Vector3().fromBufferAttribute(posAttr, idx).applyMatrix4(mesh.matrixWorld));
-
-      let bestVert = null;
-      let bestVDist = vThreshold;
-      for (const v of verts) {
-        const d = v.distanceTo(worldPt);
-        if (d < bestVDist) {
-          bestVDist = d;
-          bestVert = v;
+      let bestPt = null;
+      let bestDist = Infinity;
+      const tmp = new THREE.Vector3();
+      for (const idx of indices) {
+        tmp.fromBufferAttribute(posAttr, idx).applyMatrix4(mesh.matrixWorld);
+        const d = tmp.distanceTo(hit.point);
+        if (d < bestDist) {
+          bestDist = d;
+          bestPt = tmp.clone();
         }
       }
-      return bestVert ? { point: bestVert.clone(), type: 'vertex' } : null;
+      return bestPt ? { point: bestPt, type: 'vertex' } : null;
     }
 
-    // 顯示模式樣式：邊線 / 著色 / 線框（不含線架構）
+    // 顯示模式樣式：帶邊塗彩 / 塗彩 / 移除隱藏線
     function applyStyleToMesh(mesh) {
       if (!mesh || !mesh.material) return;
-      const isWire = displayMode === 'wireframe';
-      const showEdges = displayMode === 'shadedEdges' || isWire;
+      const isHLR = displayMode === 'wireframe';
+      const showEdges = displayMode === 'shadedEdges' || isHLR;
 
       mesh.material.wireframe = false;
-      mesh.material.colorWrite = !isWire;
-      mesh.material.depthWrite = !isWire && !(mesh.material.transparent && mesh.material.opacity < 0.99);
-      mesh.material.color.setHex(
-        colorMode === 'mono' ? selectedMonoColor : (mesh.userData.multiColor ?? 0x94A3B8)
-      );
+      mesh.material.colorWrite = true;
+      mesh.material.depthWrite = !(mesh.material.transparent && mesh.material.opacity < 0.99);
+      mesh.material.polygonOffset = isHLR;
+      mesh.material.polygonOffsetFactor = isHLR ? 1 : 0;
+      mesh.material.polygonOffsetUnits = isHLR ? 1 : 0;
+
+      if (isHLR) {
+        mesh.material.color.setHex(0xF3F4F6);
+        if (mesh.material.emissive) {
+          mesh.material.emissive.setHex(0xF3F4F6);
+          mesh.material.emissiveIntensity = 1.0;
+        }
+      } else {
+        mesh.material.color.setHex(
+          colorMode === 'mono' ? selectedMonoColor : (mesh.userData.multiColor ?? 0x94A3B8)
+        );
+        if (mesh.material.emissive) {
+          mesh.material.emissive.setHex(0x000000);
+          mesh.material.emissiveIntensity = 0;
+        }
+      }
       mesh.material.clippingPlanes = sectionEnabled ? [clipPlane] : [];
       mesh.material.needsUpdate = true;
 
       if (mesh.userData.edgeLine) {
         mesh.userData.edgeLine.visible = showEdges;
-        mesh.userData.edgeLine.material.opacity = isWire ? 0.95 : 0.72;
-        mesh.userData.edgeLine.material.color.setHex(isWire ? 0x0F172A : 0x1E293B);
+        mesh.userData.edgeLine.material.opacity = isHLR ? 0.95 : 0.72;
+        mesh.userData.edgeLine.material.color.setHex(0x1E293B);
         mesh.userData.edgeLine.material.clippingPlanes = sectionEnabled ? [clipPlane] : [];
         mesh.userData.edgeLine.material.needsUpdate = true;
       }
@@ -1449,8 +1494,8 @@
       controls.update();
 
       const isOrtho = mode === 'ortho';
-      btnProjOrtho.className = `proj-btn flex-1 py-1.5 text-xs font-medium rounded-lg transition ${isOrtho ? 'bg-cadAccentSoft text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
-      btnProjPersp.className = `proj-btn flex-1 py-1.5 text-xs font-medium rounded-lg transition ${!isOrtho ? 'bg-cadAccentSoft text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
+      btnProjOrtho.className = `proj-btn flex-1 py-1.5 flex items-center justify-center rounded-lg transition ${isOrtho ? 'bg-cadAccentSoft text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
+      btnProjPersp.className = `proj-btn flex-1 py-1.5 flex items-center justify-center rounded-lg transition ${!isOrtho ? 'bg-cadAccentSoft text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
     }
 
     function getActiveTabName() {
@@ -2317,6 +2362,92 @@
       showToast('已觸發下載（若預覽視窗無反應，請長按圖片或按右鍵另存）');
     });
 
+    // 匯出免安裝單檔分享版 HTML（類似 eDrawings 單檔體驗）
+    function exportStandaloneHtml() {
+      const meshes = getModelMeshes();
+      if (meshes.length === 0) {
+        showToast('目前沒有可匯出的 3D 模型');
+        return;
+      }
+      showToast('正在打包單檔檢視器...');
+
+      try {
+        const serializedMeshes = meshes.map((m) => {
+          const posAttr = m.geometry.attributes.position;
+          const normAttr = m.geometry.attributes.normal;
+          const idxAttr = m.geometry.index;
+          return {
+            name: m.name || '零件',
+            position: Array.from(posAttr.array),
+            normal: normAttr ? Array.from(normAttr.array) : null,
+            index: idxAttr ? Array.from(idxAttr.array) : null,
+            color: m.userData.multiColor ?? (m.material?.color ? m.material.color.getHex() : 0x94A3B8),
+            pos: m.position.toArray(),
+            quat: m.quaternion.toArray(),
+            basePos: m.userData.basePos ? m.userData.basePos.toArray() : m.position.toArray(),
+            explodeDir: m.userData.explodeDir ? m.userData.explodeDir.toArray() : [0, 1, 0],
+            visible: m.visible
+          };
+        });
+
+        const payload = {
+          name: getActiveTabName(),
+          meshes: serializedMeshes
+        };
+
+        const rawJson = JSON.stringify(payload).replace(/<\/script/gi, '<\\/script');
+        const cloneDoc = document.documentElement.cloneNode(true);
+
+        // 清理動態生成的 DOM 元素，避免匯出檔開啟時重複或卡住
+        const oldDataScript = cloneDoc.querySelector('#embedded-cad-data');
+        if (oldDataScript) oldDataScript.remove();
+
+        const cCanvas = cloneDoc.querySelector('#canvas-container');
+        if (cCanvas) cCanvas.innerHTML = '';
+        const cTriad = cloneDoc.querySelector('#triad-container');
+        if (cTriad) cTriad.innerHTML = '';
+        const cVc = cloneDoc.querySelector('#viewcube-container');
+        if (cVc) cVc.innerHTML = '';
+        const cTabs = cloneDoc.querySelector('#tabs-list');
+        if (cTabs) cTabs.innerHTML = '';
+        const cParts = cloneDoc.querySelector('#parts-list');
+        if (cParts) cParts.innerHTML = '';
+
+        // 隱藏提示 Toast 並清空文字
+        const cToast = cloneDoc.querySelector('#toast');
+        if (cToast) {
+          cToast.classList.add('hidden');
+          cToast.textContent = '';
+        }
+
+        // 注入新的模型資料至 <head>
+        const dataScript = document.createElement('script');
+        dataScript.id = 'embedded-cad-data';
+        dataScript.textContent = `window.__EMBEDDED_CAD_MODEL__ = ${rawJson};`;
+        cloneDoc.querySelector('head').appendChild(dataScript);
+
+        const htmlContent = '<!DOCTYPE html>\n' + cloneDoc.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const safeName = (getActiveTabName() || 'cad-model').replace(/[\\/:*?"<>|]/g, '_');
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${safeName}_檢視器.html`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        showToast(`已匯出：${safeName}_檢視器.html（點兩下即可開啟）`);
+      } catch (err) {
+        console.error(err);
+        showToast('匯出失敗，模型可能過大');
+      }
+    }
+
+    btnShareHtml?.addEventListener('click', exportStandaloneHtml);
+
     btnParts.addEventListener('click', () => {
       const open = partsPanel.classList.contains('hidden');
       partsPanel.classList.toggle('hidden', !open);
@@ -2367,28 +2498,41 @@
           left: [-1, 0, 0], right: [1, 0, 0],
           iso: [1, 0.85, 1]
         };
-        const d = new THREE.Vector3(...(dirs[v] || dirs.iso)).normalize();
-        activeCamera.position.copy(controls.target).addScaledVector(d, dist);
-        controls.update();
+        if (dirs[v]) {
+          const d = new THREE.Vector3(...dirs[v]).normalize();
+          activeCamera.position.copy(controls.target).addScaledVector(d, dist);
+          controls.update();
+        }
         viewDropdown.classList.add('hidden');
         viewChevron.classList.remove('rotate-180');
       });
     });
 
-    window.addEventListener('resize', () => {
-      const nw = container.clientWidth || window.innerWidth;
-      const nh = container.clientHeight || window.innerHeight;
-      const na = nw / nh;
-      perspCamera.aspect = na;
-      perspCamera.updateProjectionMatrix();
-      const fh = orthoCamera.top - orthoCamera.bottom;
-      orthoCamera.left = (-fh * na) / 2;
-      orthoCamera.right = (fh * na) / 2;
-      orthoCamera.updateProjectionMatrix();
-      renderer.setSize(nw, nh);
-    });
-
-    createTab('簡易機構示意', createDemoModel());
+    if (window.__EMBEDDED_CAD_MODEL__ && Array.isArray(window.__EMBEDDED_CAD_MODEL__.meshes)) {
+      const embedded = window.__EMBEDDED_CAD_MODEL__;
+      const group = new THREE.Group();
+      embedded.meshes.forEach((m) => {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(m.position, 3));
+        if (m.normal) geo.setAttribute('normal', new THREE.Float32BufferAttribute(m.normal, 3));
+        else geo.computeVertexNormals();
+        if (m.index) geo.setIndex(new THREE.BufferAttribute(new Uint32Array(m.index), 1));
+        const mat = new THREE.MeshStandardMaterial({ color: m.color, roughness: 0.45, metalness: 0.15, side: THREE.DoubleSide });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.name = m.name || '零件';
+        mesh.userData.multiColor = m.color;
+        mesh.position.fromArray(m.pos || [0, 0, 0]);
+        if (m.quat) mesh.quaternion.fromArray(m.quat);
+        mesh.userData.basePos = new THREE.Vector3().fromArray(m.basePos || m.pos || [0, 0, 0]);
+        mesh.userData.explodeDir = new THREE.Vector3().fromArray(m.explodeDir || [0, 1, 0]);
+        mesh.visible = m.visible !== false;
+        addEdgesToMesh(mesh);
+        group.add(mesh);
+      });
+      createTab(embedded.name || '分享模型', group);
+    } else {
+      createTab('簡易機構示意', createDemoModel());
+    }
 
     function animate() {
       requestAnimationFrame(animate);
