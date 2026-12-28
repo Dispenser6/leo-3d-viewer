@@ -229,8 +229,8 @@
     </button>
   </aside>
 
-  <!-- 左下角彈出式零件樹（模型結構）面板 -->
-  <section id="parts-panel" class="fixed bottom-14 left-3 sm:bottom-16 sm:left-4 z-30 hidden w-72 max-h-[50vh] bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-lg flex-col overflow-hidden">
+  <!-- 右下角彈出式零件樹（模型結構）面板 -->
+  <section id="parts-panel" class="fixed bottom-14 right-3 sm:bottom-16 sm:right-4 z-30 hidden w-72 max-h-[50vh] bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-lg flex-col overflow-hidden">
     <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-100">
       <span class="text-xs font-semibold text-slate-700">模型結構</span>
       <div class="flex items-center gap-2.5">
@@ -435,8 +435,8 @@
     </div>
   </section>
 
-  <!-- 左下角可點擊狀態列 -->
-  <footer class="fixed bottom-2.5 left-2 sm:bottom-4 sm:left-4 z-20 max-w-[calc(100%-6.5rem)]">
+  <!-- 右下角可點擊狀態列 -->
+  <footer class="fixed bottom-2.5 right-2 sm:bottom-4 sm:right-4 z-20 max-w-[calc(100%-6.5rem)]">
     <button id="btn-parts" title="點擊展開/收合模型結構" class="flex items-center gap-1.5 sm:gap-2 bg-white/90 hover:bg-white active:bg-cadAccentSoft backdrop-blur-md border border-slate-200/90 hover:border-cadAccent px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl shadow-md transition max-w-full">
       <p id="status-text" class="text-[11px] sm:text-sm text-slate-700 truncate">目前模型：簡易機構示意零件（3 個實體）</p>
       <svg id="parts-chevron" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -445,8 +445,8 @@
     </button>
   </footer>
 
-  <!-- 右下角 3D 座標軸指示器 -->
-  <div id="triad-container" class="fixed bottom-2 right-2 sm:bottom-3 sm:right-3 z-10 w-24 h-24 sm:w-28 sm:h-28 pointer-events-none"></div>
+  <!-- 左下角 3D 座標軸指示器 -->
+  <div id="triad-container" class="fixed bottom-2 left-2 sm:bottom-3 sm:left-3 z-10 w-24 h-24 sm:w-28 sm:h-28 pointer-events-none"></div>
 
   <!-- 截圖預覽彈窗 -->
   <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
@@ -538,6 +538,44 @@
       0xFDBA74, 0xCBD5E1, 0x99F6E4, 0xF5F0E6, 0xA5B4FC
     ];
 
+    const PART_BASIC_COLORS = [
+      { name: '白', hex: '#FFFFFF' },
+      { name: '黑', hex: '#1E293B' },
+      { name: '灰', hex: '#94A3B8' },
+      { name: '紅', hex: '#EF4444' },
+      { name: '橘', hex: '#F97316' },
+      { name: '黃', hex: '#FACC15' },
+      { name: '綠', hex: '#10B981' },
+      { name: '藍', hex: '#3B82F6' }
+    ];
+
+    // HEX / RGB 與 CMYK 雙向換算工具函式
+    function hexToCmyk(hexStr) {
+      const hex = hexStr.replace('#', '');
+      const r = parseInt(hex.substring(0, 2), 16) / 255;
+      const g = parseInt(hex.substring(2, 4), 16) / 255;
+      const b = parseInt(hex.substring(4, 6), 16) / 255;
+      const k = 1 - Math.max(r, g, b);
+      if (k >= 1) return { c: 0, m: 0, y: 0, k: 100 };
+      return {
+        c: Math.round(((1 - r - k) / (1 - k)) * 100),
+        m: Math.round(((1 - g - k) / (1 - k)) * 100),
+        y: Math.round(((1 - b - k) / (1 - k)) * 100),
+        k: Math.round(k * 100)
+      };
+    }
+
+    function cmykToHex(c, m, y, k) {
+      const cn = THREE.MathUtils.clamp(c, 0, 100) / 100;
+      const mn = THREE.MathUtils.clamp(m, 0, 100) / 100;
+      const yn = THREE.MathUtils.clamp(y, 0, 100) / 100;
+      const kn = THREE.MathUtils.clamp(k, 0, 100) / 100;
+      const r = Math.round(255 * (1 - cn) * (1 - kn));
+      const g = Math.round(255 * (1 - mn) * (1 - kn));
+      const b = Math.round(255 * (1 - yn) * (1 - kn));
+      return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
     const dropOverlay = document.getElementById('drop-overlay');
     const partsPanel = document.getElementById('parts-panel');
     const partsList = document.getElementById('parts-list');
@@ -628,6 +666,78 @@
     controls.dampingFactor = 0.08;
     controls.target.set(0, 20, 0);
     controls.update();
+
+    // eDrawings 滑鼠操作手勢：中鍵旋轉、Ctrl + 中鍵平移（保留原本左鍵/右鍵與觸控）
+    let middleDragMode = null; // 'rotate' | 'pan' | null
+    let middleLastX = 0;
+    let middleLastY = 0;
+    let middleWasControlsEnabled = true;
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.button === 1) {
+        e.preventDefault();
+        middleDragMode = e.ctrlKey ? 'pan' : 'rotate';
+        middleLastX = e.clientX;
+        middleLastY = e.clientY;
+        middleWasControlsEnabled = controls.enabled;
+        controls.enabled = false;
+        renderer.domElement.setPointerCapture?.(e.pointerId);
+      }
+    }, { capture: true });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (!middleDragMode) return;
+      const dx = e.clientX - middleLastX;
+      const dy = e.clientY - middleLastY;
+      middleLastX = e.clientX;
+      middleLastY = e.clientY;
+
+      const curMode = e.ctrlKey ? 'pan' : 'rotate';
+      const elHeight = renderer.domElement.clientHeight || window.innerHeight;
+      const offset = activeCamera.position.clone().sub(controls.target);
+
+      if (curMode === 'rotate') {
+        const spherical = new THREE.Spherical().setFromVector3(offset);
+        spherical.theta -= (2 * Math.PI * dx) / elHeight;
+        spherical.phi -= (2 * Math.PI * dy) / elHeight;
+        spherical.makeSafe();
+        offset.setFromSpherical(spherical);
+        activeCamera.position.copy(controls.target).add(offset);
+        activeCamera.lookAt(controls.target);
+      } else {
+        const panLeft = new THREE.Vector3();
+        const panUp = new THREE.Vector3();
+        panLeft.setFromMatrixColumn(activeCamera.matrix, 0);
+        panUp.setFromMatrixColumn(activeCamera.matrix, 1);
+
+        let panFactor = 1;
+        if (activeCamera.isPerspectiveCamera) {
+          const targetDistance = offset.length() * Math.tan((activeCamera.fov / 2) * (Math.PI / 180));
+          panFactor = (2 * targetDistance) / elHeight;
+        } else if (activeCamera.isOrthographicCamera) {
+          panFactor = (activeCamera.top - activeCamera.bottom) / activeCamera.zoom / elHeight;
+        }
+        panLeft.multiplyScalar(-dx * panFactor);
+        panUp.multiplyScalar(dy * panFactor);
+        const panOffset = panLeft.add(panUp);
+        activeCamera.position.add(panOffset);
+        controls.target.add(panOffset);
+      }
+    });
+
+    const endMiddleDrag = (e) => {
+      if (!middleDragMode) return;
+      middleDragMode = null;
+      controls.enabled = middleWasControlsEnabled;
+      try { renderer.domElement.releasePointerCapture?.(e.pointerId); } catch (_) {}
+    };
+    window.addEventListener('pointerup', endMiddleDrag);
+    window.addEventListener('pointercancel', endMiddleDrag);
+
+    // 避免瀏覽器按下滑鼠中鍵時觸發自動捲動游標
+    renderer.domElement.addEventListener('auxclick', (e) => {
+      if (e.button === 1) e.preventDefault();
+    });
 
     const hemiLight = new THREE.HemisphereLight(0xFFFFFF, 0xCBD5E1, 1.15);
     hemiLight.position.set(0, 200, 0);
@@ -890,13 +1000,39 @@
     scene.add(rotateControl);
 
     function syncMovePivot() {
+      const hasSel = selectedMoveMeshes.length > 0;
       getModelMeshes().forEach((m) => {
-        if (m.material?.emissive && !selectedMoveMeshes.includes(m)) {
-          m.material.emissive.setHex(0x000000);
+        if (!selectedMoveMeshes.includes(m)) {
+          // 恢復原始顏色，若目前有選取其他零件則稍微淡化未選中零件以凸顯選取
+          if (m.material?.color) {
+            const origColor = colorMode === 'mono' ? selectedMonoColor : (m.userData.multiColor ?? 0x94A3B8);
+            m.material.color.setHex(displayMode === 'wireframe' ? 0xF4F4F4 : origColor);
+          }
+          if (m.material?.emissive) {
+            m.material.emissive.setHex(displayMode === 'wireframe' ? 0xF4F4F4 : 0x000000);
+            m.material.emissiveIntensity = displayMode === 'wireframe' ? 1.0 : 0;
+          }
+          if (m.material) {
+            m.material.transparent = hasSel;
+            m.material.opacity = hasSel ? 0.42 : 1.0;
+            m.material.depthWrite = !hasSel;
+            m.material.needsUpdate = true;
+          }
+          if (m.userData.edgeLine?.material) {
+            m.userData.edgeLine.material.color.setHex(0x1E293B);
+            m.userData.edgeLine.material.opacity = hasSel ? 0.3 : (displayMode === 'wireframe' ? 0.95 : 0.72);
+          }
         }
       });
 
-      if (selectedMoveMeshes.length === 0) {
+      document.querySelectorAll('.part-row').forEach((r) => {
+        const isSel = selectedMoveMeshes.some((m) => m.uuid === r.dataset.uuid);
+        r.classList.toggle('bg-cadAccentSoft', isSel);
+        r.classList.toggle('ring-1', isSel);
+        r.classList.toggle('ring-cadAccent/40', isSel);
+      });
+
+      if (!hasSel) {
         transformControl.detach();
         rotateControl.detach();
         moveSelectedCount.textContent = '點擊零件以多選';
@@ -906,9 +1042,23 @@
       const box = new THREE.Box3();
       selectedMoveMeshes.forEach((m) => {
         box.expandByObject(m);
+        if (m.material?.color) {
+          const origColor = colorMode === 'mono' ? selectedMonoColor : (m.userData.multiColor ?? 0x94A3B8);
+          m.material.color.setHex(displayMode === 'wireframe' ? 0xF4F4F4 : origColor);
+        }
         if (m.material?.emissive) {
-          m.material.emissive.setHex(0x0F766E);
-          m.material.emissiveIntensity = 0.25;
+          m.material.emissive.setHex(displayMode === 'wireframe' ? 0xF4F4F4 : 0x000000);
+          m.material.emissiveIntensity = displayMode === 'wireframe' ? 1.0 : 0;
+        }
+        if (m.material) {
+          m.material.transparent = false;
+          m.material.opacity = 1.0;
+          m.material.depthWrite = true;
+          m.material.needsUpdate = true;
+        }
+        if (m.userData.edgeLine?.material) {
+          m.userData.edgeLine.material.color.setHex(0x0F172A);
+          m.userData.edgeLine.material.opacity = 1.0;
         }
       });
       const center = box.getCenter(new THREE.Vector3());
@@ -1308,6 +1458,9 @@
       statusText.textContent = `目前模型：${getActiveTabName()}（${meshes.length} 個實體）`;
 
       meshes.forEach((mesh, idx) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex flex-col gap-1';
+
         const row = document.createElement('div');
         row.dataset.uuid = mesh.uuid;
         row.className = 'part-row flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 transition text-xs';
@@ -1319,6 +1472,155 @@
 
         const actions = document.createElement('div');
         actions.className = 'flex items-center gap-1 shrink-0';
+
+        // 單一零件顏色按鈕：點擊展開基本色票 + 自訂調色盤
+        const colorBtn = document.createElement('button');
+        colorBtn.type = 'button';
+        colorBtn.title = '更換此零件顏色';
+        colorBtn.className = 'w-4 h-4 rounded-full border border-slate-300 shadow-sm cursor-pointer shrink-0 hover:scale-110 transition mr-0.5';
+        const curHex = '#' + (mesh.userData.multiColor ?? 0x94A3B8).toString(16).padStart(6, '0');
+        colorBtn.style.backgroundColor = curHex;
+
+        const paletteRow = document.createElement('div');
+        paletteRow.className = 'hidden flex-col gap-1.5 px-2.5 py-1.5 bg-slate-50 border border-slate-200/80 rounded-lg';
+
+        const swatchRow = document.createElement('div');
+        swatchRow.className = 'flex items-center justify-end gap-1.5 flex-wrap';
+
+        const cmykInputs = {};
+        function syncCmykFromHex(hexStr) {
+          const { c, m, y, k } = hexToCmyk(hexStr);
+          if (cmykInputs.c && document.activeElement !== cmykInputs.c) cmykInputs.c.value = c;
+          if (cmykInputs.m && document.activeElement !== cmykInputs.m) cmykInputs.m.value = m;
+          if (cmykInputs.y && document.activeElement !== cmykInputs.y) cmykInputs.y.value = y;
+          if (cmykInputs.k && document.activeElement !== cmykInputs.k) cmykInputs.k.value = k;
+        }
+
+        function applyPartHexColor(hexStr, skipCmykSync = false) {
+          const hexVal = parseInt(hexStr.replace('#', ''), 16);
+          mesh.userData.multiColor = hexVal;
+          colorBtn.style.backgroundColor = hexStr;
+          customInput.value = hexStr;
+          if (!skipCmykSync) syncCmykFromHex(hexStr);
+          if (colorMode === 'mono') {
+            colorMode = 'multi';
+            labelColorMode.textContent = '多色';
+            btnColorMode.classList.remove('bg-cadAccentSoft', 'text-cadAccent');
+            colorPalettePopover.classList.add('hidden');
+            colorPalettePopover.classList.remove('flex');
+            applyStyleAll();
+          } else {
+            applyStyleToMesh(mesh);
+          }
+          if (moveEnabled && selectedMoveMeshes.includes(mesh)) syncMovePivot();
+        }
+
+        // 基本原色快速色票
+        PART_BASIC_COLORS.forEach((c) => {
+          const sw = document.createElement('button');
+          sw.type = 'button';
+          sw.title = c.name;
+          sw.className = 'w-4 h-4 rounded-full border border-slate-300 shadow-sm cursor-pointer hover:scale-110 transition';
+          sw.style.backgroundColor = c.hex;
+          sw.addEventListener('click', (e) => {
+            e.stopPropagation();
+            applyPartHexColor(c.hex);
+          });
+          swatchRow.appendChild(sw);
+        });
+
+        // 最右側：點開顯示自訂顏色小視窗（RGB 調色盤/滴管 + CMYK 雙向同步）
+        const customBtn = document.createElement('button');
+        customBtn.type = 'button';
+        customBtn.title = '自訂顏色 (RGB / CMYK)';
+        customBtn.className = 'w-4 h-4 rounded-full border border-dashed border-slate-400 bg-white text-slate-600 text-[10px] font-bold flex items-center justify-center cursor-pointer hover:border-cadAccent hover:text-cadAccent transition';
+        customBtn.textContent = '+';
+        swatchRow.appendChild(customBtn);
+        paletteRow.appendChild(swatchRow);
+
+        // 預設隱藏的自訂顏色小視窗（點擊 + 才顯示）
+        const customModal = document.createElement('div');
+        customModal.className = 'hidden flex-col gap-1.5 mt-1 pt-1.5 border-t border-slate-200/80';
+
+        // 上排：RGB 系統調色盤（含瀏覽器內建滴管）+ 色碼顯示
+        const rgbRow = document.createElement('div');
+        rgbRow.className = 'flex items-center justify-between gap-2 text-[10px]';
+        const rgbLabel = document.createElement('span');
+        rgbLabel.className = 'font-semibold text-slate-600';
+        rgbLabel.textContent = 'RGB 調色盤 / 滴管';
+        const customInput = document.createElement('input');
+        customInput.type = 'color';
+        customInput.value = curHex;
+        customInput.className = 'w-7 h-5 p-0 border border-slate-300 rounded cursor-pointer bg-white';
+        customInput.addEventListener('click', (e) => e.stopPropagation());
+        customInput.addEventListener('input', (e) => {
+          applyPartHexColor(e.target.value);
+        });
+        rgbRow.appendChild(rgbLabel);
+        rgbRow.appendChild(customInput);
+        customModal.appendChild(rgbRow);
+
+        // 下排：CMYK 數值輸入（0~100%）雙向同步
+        const cmykRow = document.createElement('div');
+        cmykRow.className = 'flex items-center justify-between gap-1 text-[10px]';
+        const initCmyk = hexToCmyk(curHex);
+        const cmykDefs = [
+          { key: 'c', label: 'C', color: 'text-cyan-600' },
+          { key: 'm', label: 'M', color: 'text-pink-600' },
+          { key: 'y', label: 'Y', color: 'text-amber-500' },
+          { key: 'k', label: 'K', color: 'text-slate-700' }
+        ];
+        cmykDefs.forEach(({ key, label, color }) => {
+          const box = document.createElement('label');
+          box.className = 'flex items-center gap-0.5 flex-1 min-w-0';
+          const lbl = document.createElement('span');
+          lbl.className = `font-semibold ${color}`;
+          lbl.textContent = label;
+          const inp = document.createElement('input');
+          inp.type = 'number';
+          inp.min = '0';
+          inp.max = '100';
+          inp.value = initCmyk[key];
+          inp.className = 'w-full min-w-0 text-center font-mono text-[10px] py-0.5 bg-white border border-slate-200 rounded focus:outline-none focus:border-cadAccent';
+          inp.addEventListener('click', (e) => e.stopPropagation());
+          inp.addEventListener('input', () => {
+            const cVal = parseFloat(cmykInputs.c.value) || 0;
+            const mVal = parseFloat(cmykInputs.m.value) || 0;
+            const yVal = parseFloat(cmykInputs.y.value) || 0;
+            const kVal = parseFloat(cmykInputs.k.value) || 0;
+            applyPartHexColor(cmykToHex(cVal, mVal, yVal, kVal), true);
+          });
+          cmykInputs[key] = inp;
+          box.appendChild(lbl);
+          box.appendChild(inp);
+          cmykRow.appendChild(box);
+        });
+        customModal.appendChild(cmykRow);
+        paletteRow.appendChild(customModal);
+
+        customBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const show = customModal.classList.contains('hidden');
+          customModal.classList.toggle('hidden', !show);
+          customModal.classList.toggle('flex', show);
+        });
+
+        colorBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const isOpen = !paletteRow.classList.contains('hidden');
+          partsList.querySelectorAll('.part-palette-row').forEach((el) => {
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+          });
+          if (!isOpen) {
+            customModal.classList.add('hidden');
+            customModal.classList.remove('flex');
+            paletteRow.classList.remove('hidden');
+            paletteRow.classList.add('flex');
+          }
+        });
+        paletteRow.classList.add('part-palette-row');
+        actions.appendChild(colorBtn);
 
         const btnIso = document.createElement('button');
         btnIso.title = isolatedMesh === mesh ? '取消孤立檢視' : '只顯示它（孤立檢視）';
@@ -1388,7 +1690,9 @@
         actions.appendChild(btnDel);
 
         row.appendChild(actions);
-        partsList.appendChild(row);
+        wrapper.appendChild(row);
+        wrapper.appendChild(paletteRow);
+        partsList.appendChild(wrapper);
       });
     }
 
@@ -2112,14 +2416,17 @@
         const occt = await occtimportjs({ locateFile: (p) => `https://cdn.jsdelivr.net/npm/occt-import-js@0.0.22/dist/${p}` });
         const buffer = new Uint8Array(await file.arrayBuffer());
         const ext = file.name.toLowerCase();
-        const res = (ext.endsWith('.igs') || ext.endsWith('.iges')) ? occt.ReadIgesFile(buffer) : occt.ReadStepFile(buffer);
+        const res = (ext.endsWith('.igs') || ext.endsWith('.iges')) ? occt.ReadIgesFile(buffer, null) : occt.ReadStepFile(buffer, null);
         const group = new THREE.Group();
         res.meshes.forEach((m, i) => {
           const geo = new THREE.BufferGeometry();
           geo.setAttribute('position', new THREE.Float32BufferAttribute(m.attributes.position.array, 3));
           if (m.attributes.normal) geo.setAttribute('normal', new THREE.Float32BufferAttribute(m.attributes.normal.array, 3));
           if (m.index) geo.setIndex(new THREE.BufferAttribute(new Uint32Array(m.index.array), 1));
-          const c = MORANDI_PALETTE[i % MORANDI_PALETTE.length];
+          // 優先使用 STEP/IGES 原始顏色 (m.color: [r, g, b] 0~1)，無指定則退回莫蘭迪色票
+          const c = (Array.isArray(m.color) && m.color.length >= 3)
+            ? new THREE.Color(m.color[0], m.color[1], m.color[2]).getHex()
+            : MORANDI_PALETTE[i % MORANDI_PALETTE.length];
           const mat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.15, side: THREE.DoubleSide });
           const mesh = new THREE.Mesh(geo, mat);
           mesh.name = m.name || `零件_${i + 1}`;
@@ -2223,7 +2530,38 @@
         }
       });
     });
-    btnExplodeReset.addEventListener('click', () => { explodeSlider.value = 0; explodeSlider.dispatchEvent(new Event('input')); });
+    let explodeResetAnimId = null;
+    btnExplodeReset.addEventListener('click', () => {
+      if (explodeResetAnimId) cancelAnimationFrame(explodeResetAnimId);
+      const startPct = parseFloat(explodeSlider.value) || 0;
+      if (startPct <= 0.01) {
+        explodeSlider.value = 0;
+        explodeSlider.dispatchEvent(new Event('input'));
+        return;
+      }
+      const duration = 1200; // 降低歸位速度：約 1.2 秒緩慢平滑收合
+      const startTime = performance.now();
+      const step = (now) => {
+        const t = Math.min(1, (now - startTime) / duration);
+        const ease = 1 - Math.pow(1 - t, 3); // easeOutCubic 柔和減速
+        const curPct = startPct * (1 - ease);
+        explodeSlider.value = curPct;
+        explodeVal.textContent = `${Math.round(curPct)}%`;
+        const dist = curPct * 0.8;
+        getModelMeshes().forEach((m) => {
+          if (m.userData.basePos && m.userData.explodeDir) {
+            m.position.copy(m.userData.basePos).addScaledVector(m.userData.explodeDir, dist);
+          }
+        });
+        if (t < 1) explodeResetAnimId = requestAnimationFrame(step);
+        else {
+          explodeResetAnimId = null;
+          explodeSlider.value = 0;
+          explodeVal.textContent = '0%';
+        }
+      };
+      explodeResetAnimId = requestAnimationFrame(step);
+    });
 
     btnMeasure.addEventListener('click', () => {
       measureEnabled = !measureEnabled;
@@ -2262,14 +2600,36 @@
       });
     });
     btnMoveClearSel.addEventListener('click', clearMoveSelection);
+    let moveResetAnimId = null;
     btnMoveResetAll.addEventListener('click', () => {
-      getModelMeshes().forEach((m) => {
-        if (m.userData.basePos) m.position.copy(m.userData.basePos);
-        m.rotation.set(0, 0, 0);
-      });
+      if (moveResetAnimId) cancelAnimationFrame(moveResetAnimId);
+      const meshes = getModelMeshes().filter((m) => m.userData.basePos);
+      if (meshes.length === 0) return;
+      const snapshots = meshes.map((m) => ({
+        mesh: m,
+        startPos: m.position.clone(),
+        endPos: m.userData.basePos.clone(),
+        startQuat: m.quaternion.clone(),
+        endQuat: new THREE.Quaternion()
+      }));
       clearMoveSelection();
       moveInputX.value = 0; moveInputY.value = 0; moveInputZ.value = 0;
-      showToast('所有零件已歸位');
+      const duration = 1200; // 降低歸位速度：約 1.2 秒緩慢平滑滑回原位
+      const startTime = performance.now();
+      const step = (now) => {
+        const t = Math.min(1, (now - startTime) / duration);
+        const ease = 1 - Math.pow(1 - t, 3); // easeOutCubic 柔和減速
+        snapshots.forEach((s) => {
+          s.mesh.position.lerpVectors(s.startPos, s.endPos, ease);
+          s.mesh.quaternion.slerpQuaternions(s.startQuat, s.endQuat, ease);
+        });
+        if (t < 1) moveResetAnimId = requestAnimationFrame(step);
+        else {
+          moveResetAnimId = null;
+          showToast('所有零件已歸位');
+        }
+      };
+      moveResetAnimId = requestAnimationFrame(step);
     });
     btnMoveApply.addEventListener('click', () => {
       if (selectedMoveMeshes.length === 0) { showToast('請先點擊要移動的零件'); return; }
