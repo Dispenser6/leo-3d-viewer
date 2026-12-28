@@ -410,6 +410,25 @@
     </div>
   </section>
 
+  <!-- 底部動態剖面控制條 -->
+  <section id="section-bar" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 hidden w-[calc(100%-1rem)] max-w-lg bg-white/95 backdrop-blur-md border border-teal-200 px-3 sm:px-4 py-2.5 rounded-2xl shadow-lg items-center justify-between gap-2 flex-wrap">
+    <div class="flex items-center gap-1 shrink-0">
+      <button data-axis="x" class="axis-btn px-2.5 py-1 text-xs font-semibold rounded-full border transition bg-cadAccent text-white border-cadAccent">X</button>
+      <button data-axis="y" class="axis-btn px-2.5 py-1 text-xs font-semibold rounded-full border transition bg-white text-slate-700 border-slate-200 hover:bg-slate-100">Y</button>
+      <button data-axis="z" class="axis-btn px-2.5 py-1 text-xs font-semibold rounded-full border transition bg-white text-slate-700 border-slate-200 hover:bg-slate-100">Z</button>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-section-minus" title="減少偏移" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center transition">−</button>
+      <input id="section-input" type="number" step="0.5" value="0.0" class="w-16 text-center font-mono text-xs py-1 rounded-lg border border-slate-200 focus:outline-none focus:border-cadAccent" />
+      <span id="section-unit-label" class="text-[11px] font-mono text-slate-500">mm</span>
+      <button id="btn-section-plus" title="增加偏移" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center transition">+</button>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+      <button id="btn-section-zero" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">歸零</button>
+      <button id="btn-section-flip" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition">反轉</button>
+    </div>
+  </section>
+
   <!-- 底部爆炸圖控制條 -->
   <section id="explode-bar" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 hidden w-[calc(100%-2rem)] max-w-md bg-white/95 backdrop-blur-md border border-teal-200 px-4 py-2.5 rounded-full shadow-lg items-center gap-3">
     <span class="text-xs font-semibold text-cadAccent shrink-0">爆炸</span>
