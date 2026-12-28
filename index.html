@@ -361,8 +361,30 @@
               <path d="M6 12H20V25M6 12V25M6 12L12 7H26V20M20 12L26 7"/>
             </svg>
           </button>
-          <div></div>
-          <div></div>
+          <button id="btn-normal-to" type="button" title="正視於所選參考平面 (Ctrl+8)" aria-label="正視於" class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
+            <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <!-- 下方傾斜參考平面（統一使用系統 #0F766E 深湖綠） -->
+              <polygon points="4,22 18,16.5 28,22 14,27.5" fill="#0F766E" fill-opacity="0.72" stroke="#0F766E" stroke-width="1.5" />
+              <!-- 平面內側白色微反光邊增加立體感 -->
+              <polygon points="7.5,22 17.8,18 24.5,22 14.2,26" fill="#0F766E" fill-opacity="0.2" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="0.9" />
+              <!-- 從平面中央垂直向上的實心粗箭頭（深灰 #1E293B，與系統 ICON 線條同色） -->
+              <path d="M14.2 21.8V11.8H10.5L16 4.5L21.5 11.8H17.8V21.8Z" fill="#1E293B" stroke="#FFFFFF" stroke-width="1.1" />
+            </svg>
+          </button>
+          <button id="btn-view-selector" type="button" title="視圖選擇器 (Space Bar)" aria-label="視圖選擇器 (Space Bar)" class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
+            <svg class="w-7 h-7 shrink-0" viewBox="0 0 24 24" fill="none" stroke-linejoin="round" stroke-linecap="round">
+              <!-- 外輪廓：乾淨的六邊形切角立方體 -->
+              <polygon points="12,2.5 20.5,7.3 20.5,16.7 12,21.5 3.5,16.7 3.5,7.3" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.5" />
+              <!-- 左側面：與其他視角面一致的深湖綠高亮 (#0F766E) -->
+              <polygon points="3.5,7.3 12,12 12,21.5 3.5,16.7" fill="#0F766E" fill-opacity="0.82" stroke="#0F766E" stroke-width="1.4" />
+              <!-- 頂面：極淺灰白增加立體層次 -->
+              <polygon points="12,2.5 20.5,7.3 12,12 3.5,7.3" fill="#E2E8F0" fill-opacity="0.55" stroke="#1E293B" stroke-width="1.35" />
+              <!-- 右側面：純白乾淨留白 -->
+              <polygon points="12,12 20.5,7.3 20.5,16.7 12,21.5" fill="#F8FAFC" stroke="#1E293B" stroke-width="1.35" />
+              <!-- 中央核心：醒目的白底深邊正六角形 -->
+              <polygon points="12,8.4 15.1,10.2 15.1,13.8 12,15.6 8.9,13.8 8.9,10.2" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.45" />
+            </svg>
+          </button>
         </div>
       </div>
     </div>
@@ -621,6 +643,9 @@
   <!-- Toast 提示 -->
   <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-800/90 text-white text-xs px-4 py-2 rounded-full shadow-lg pointer-events-none transition-opacity"></div>
 
+  <!-- 視圖選擇器懸停名稱提示 -->
+  <div id="vs-label" class="fixed top-28 left-1/2 -translate-x-1/2 z-40 hidden bg-slate-900/85 text-white text-xs font-medium px-3.5 py-1.5 rounded-full shadow-lg pointer-events-none"></div>
+
   <script type="importmap">
     {
       "imports": {
@@ -736,6 +761,9 @@
     const btnViewToggle = document.getElementById('btn-view-toggle');
     const viewDropdown = document.getElementById('view-dropdown');
     const viewChevron = document.getElementById('view-chevron');
+    const btnViewSelector = document.getElementById('btn-view-selector');
+    const btnNormalTo = document.getElementById('btn-normal-to');
+    const vsLabelEl = document.getElementById('vs-label');
     const btnFit = document.getElementById('btn-fit');
     const btnShot = document.getElementById('btn-shot');
     const btnShareHtml = document.getElementById('btn-share-html');
@@ -785,12 +813,242 @@
     let measureFaces = [];
     let measureLines = [];
     let measureHoles = [];
-
-    // Three.js 核心場景與渲染器初始化
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xF4F4F4);
+    let measureLabels = [];
+    let draggingMeasureLabel = null;
+    const measureDragPlane = new THREE.Plane();
+    const measureDragHit = new THREE.Vector3();
 
     // 量測標記、懸停預覽與吸附指示器群組
+    const scene = new THREE.Scene();
+    const viewSelectorGroup = new THREE.Group();
+    viewSelectorGroup.visible = false;
+    scene.add(viewSelectorGroup);
+    let viewSelectorEnabled = false;
+    let vsFaceMeshes = [];
+    let vsHoveredMesh = null;
+    let vsAnimId = null;
+
+    function buildViewSelectorCage() {
+      while (viewSelectorGroup.children.length > 0) {
+        viewSelectorGroup.remove(viewSelectorGroup.children[0]);
+      }
+      const axisName = (x, y, z) => {
+        const parts = [];
+        if (x > 0) parts.push('右');
+        else if (x < 0) parts.push('左');
+        if (y > 0) parts.push('頂');
+        else if (y < 0) parts.push('底');
+        if (z > 0) parts.push('前');
+        else if (z < 0) parts.push('後');
+        return parts.join('-');
+      };
+
+      // SolidWorks 風格：完整共邊密合的「正大斜方截半立方體 (Truncated Cuboctahedron)」
+      // 標準數學比例 (±1, ±(1+√2), ±(1+2√2)) 正規化，確保 6 個正八邊形 + 12 個正方形 + 8 個正六角形
+      // SolidWorks 風格：微倒角方盒 (Chamfered Box) 比例
+      // 6 個寬敞的倒角正方形主視面 + 12 個窄長斜邊 + 8 個角落小六角形
+      const b = 1.00;
+      const d = 0.86;
+      const c = 0.72; // 滿足 b - d = d - c (0.14 = 0.14)，確保 8 個角落的 6 條邊長完全相等，是真正的正六邊形
+
+      const addFacePoly = (pts, dirVec, label, opacity = 0.12) => {
+        const triPositions = [];
+        for (let i = 1; i < pts.length - 1; i++) {
+          triPositions.push(
+            pts[0].x, pts[0].y, pts[0].z,
+            pts[i].x, pts[i].y, pts[i].z,
+            pts[i + 1].x, pts[i + 1].y, pts[i + 1].z
+          );
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(triPositions, 3));
+        geo.computeVertexNormals();
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0x94A3B8,
+          transparent: true,
+          opacity,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.userData.viewDir = dirVec.clone().normalize();
+        mesh.userData.viewLabel = label;
+        mesh.renderOrder = 950;
+        viewSelectorGroup.add(mesh);
+        vsFaceMeshes.push(mesh);
+
+        const edgePts = [];
+        for (let i = 0; i < pts.length; i++) {
+          const p1 = pts[i];
+          const p2 = pts[(i + 1) % pts.length];
+          edgePts.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+        }
+        const lineGeo = new THREE.BufferGeometry();
+        lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePts, 3));
+        const line = new THREE.LineSegments(
+          lineGeo,
+          new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.92 })
+        );
+        line.renderOrder = 951;
+        viewSelectorGroup.add(line);
+      };
+
+      const makeQuad = (normal, uAxis, vAxis, dist, halfU, halfV) => {
+        const c = normal.clone().multiplyScalar(dist);
+        return [
+          c.clone().addScaledVector(uAxis, -halfU).addScaledVector(vAxis, -halfV),
+          c.clone().addScaledVector(uAxis, halfU).addScaledVector(vAxis, -halfV),
+          c.clone().addScaledVector(uAxis, halfU).addScaledVector(vAxis, halfV),
+          c.clone().addScaledVector(uAxis, -halfU).addScaledVector(vAxis, halfV)
+        ];
+      };
+
+      const makeOctagon = (normal, uAxis, vAxis, dist, halfSize, cut) => {
+        const s = halfSize;
+        const k = halfSize - cut;
+        const coords = [
+          [-k, -s], [k, -s], [s, -k], [s, k],
+          [k, s], [-k, s], [-s, k], [-s, -k]
+        ];
+        return coords.map(([u, v]) =>
+          new THREE.Vector3()
+            .addScaledVector(normal, dist)
+            .addScaledVector(uAxis, u)
+            .addScaledVector(vAxis, v)
+        );
+      };
+
+      // 1. 6 個正視面（八邊形，完全共邊）
+      const mainFaces = [
+        { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0], label: '前視圖' },
+        { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0], label: '後視圖' },
+        { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0], label: '右視圖' },
+        { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], label: '左視圖' },
+        { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1], label: '頂視圖' },
+        { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1], label: '底視圖' }
+      ];
+      mainFaces.forEach((f) => {
+        const n = new THREE.Vector3(...f.n);
+        addFacePoly(makeOctagon(n, new THREE.Vector3(...f.u), new THREE.Vector3(...f.v), b, d, d - c), n, f.label, 0.10);
+      });
+
+      // 2. 12 個 45° 斜邊面（與八邊形/六角形完全共邊的矩形）
+      const edgeDefs = [
+        { n: [1, 1, 0], p: [[b, d, -c], [b, d, c], [d, b, c], [d, b, -c]] },
+        { n: [-1, 1, 0], p: [[-b, d, c], [-b, d, -c], [-d, b, -c], [-d, b, c]] },
+        { n: [1, -1, 0], p: [[b, -d, c], [b, -d, -c], [d, -b, -c], [d, -b, c]] },
+        { n: [-1, -1, 0], p: [[-b, -d, -c], [-b, -d, c], [-d, -b, c], [-d, -b, -c]] },
+        { n: [0, 1, 1], p: [[-c, b, d], [c, b, d], [c, d, b], [-c, d, b]] },
+        { n: [0, 1, -1], p: [[c, b, -d], [-c, b, -d], [-c, d, -b], [c, d, -b]] },
+        { n: [0, -1, 1], p: [[c, -b, d], [-c, -b, d], [-c, -d, b], [c, -d, b]] },
+        { n: [0, -1, -1], p: [[-c, -b, -d], [c, -b, -d], [c, -d, -b], [-c, -d, -b]] },
+        { n: [1, 0, 1], p: [[b, -c, d], [b, c, d], [d, c, b], [d, -c, b]] },
+        { n: [-1, 0, 1], p: [[-b, c, d], [-b, -c, d], [-d, -c, b], [-d, c, b]] },
+        { n: [1, 0, -1], p: [[b, c, -d], [b, -c, -d], [d, -c, -b], [d, c, -b]] },
+        { n: [-1, 0, -1], p: [[-b, -c, -d], [-b, c, -d], [-d, c, -b], [-d, -c, -b]] }
+      ];
+      edgeDefs.forEach((e) => {
+        const n = new THREE.Vector3(...e.n).normalize();
+        const pts = e.p.map((v) => new THREE.Vector3(...v));
+        addFacePoly(pts, n, `${axisName(e.n[0], e.n[1], e.n[2])} 45°`, 0.14);
+      });
+
+      // 3. 8 個等角六角面（精準嵌合 8 個角落）
+      for (const x of [-1, 1]) {
+        for (const y of [-1, 1]) {
+          for (const z of [-1, 1]) {
+            const n = new THREE.Vector3(x, y, z).normalize();
+            const rawPts = [
+              new THREE.Vector3(x * b, y * d, z * c),
+              new THREE.Vector3(x * d, y * b, z * c),
+              new THREE.Vector3(x * c, y * b, z * d),
+              new THREE.Vector3(x * c, y * d, z * b),
+              new THREE.Vector3(x * d, y * c, z * b),
+              new THREE.Vector3(x * b, y * c, z * d)
+            ];
+            const center = new THREE.Vector3();
+            rawPts.forEach((p) => center.add(p));
+            center.divideScalar(6);
+            const uAxis = new THREE.Vector3().subVectors(rawPts[0], center).normalize();
+            const vAxis = new THREE.Vector3().crossVectors(n, uAxis).normalize();
+            rawPts.sort((p1, p2) => {
+              const a1 = Math.atan2(p1.clone().sub(center).dot(vAxis), p1.clone().sub(center).dot(uAxis));
+              const a2 = Math.atan2(p2.clone().sub(center).dot(vAxis), p2.clone().sub(center).dot(uAxis));
+              return a1 - a2;
+            });
+            addFacePoly(rawPts, n, `等角 (${axisName(x, y, z)})`, 0.18);
+          }
+        }
+      }
+
+      // 4. 外側展開 3 個輔助大八邊形面板（左、下、後，與主體八邊形 1:1 等大並向外 OFFSET 拉開）
+      const wingDist = 1.48;
+      const wingSize = d;
+      const wingCut = d - c;
+      addFacePoly(
+        makeOctagon(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), wingDist, wingSize, wingCut),
+        new THREE.Vector3(-1, 0, 0), '左視圖', 0.28
+      );
+      addFacePoly(
+        makeOctagon(new THREE.Vector3(0, -1, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), wingDist, wingSize, wingCut),
+        new THREE.Vector3(0, -1, 0), '底視圖', 0.28
+      );
+      addFacePoly(
+        makeOctagon(new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0), wingDist, wingSize, wingCut),
+        new THREE.Vector3(0, 0, -1), '後視圖', 0.28
+      );
+    }
+    buildViewSelectorCage();
+
+    function animateCameraToDir(targetDir, dist) {
+      if (vsAnimId) cancelAnimationFrame(vsAnimId);
+      const safeDir = targetDir.clone().normalize();
+      // 避免正頂 / 正底視角與 up 向量 (0, 1, 0) 完全平行造成歪斜
+      if (Math.abs(safeDir.y) > 0.999) {
+        safeDir.z = safeDir.y > 0 ? 0.001 : 0.001;
+        safeDir.normalize();
+      }
+      const startPos = activeCamera.position.clone();
+      const endPos = controls.target.clone().addScaledVector(safeDir, dist);
+      const duration = 380;
+      const startTime = performance.now();
+      const step = (now) => {
+        const t = Math.min(1, (now - startTime) / duration);
+        const ease = 1 - Math.pow(1 - t, 3);
+        activeCamera.up.set(0, 1, 0);
+        activeCamera.position.lerpVectors(startPos, endPos, ease);
+        controls.update();
+        if (t < 1) vsAnimId = requestAnimationFrame(step);
+        else vsAnimId = null;
+      };
+      vsAnimId = requestAnimationFrame(step);
+    }
+
+    // 參考平面選取與「正視於」狀態
+    let selectedRefPlane = null; // { normal: THREE.Vector3, point: THREE.Vector3 }
+    const refPlaneHighlightGroup = new THREE.Group();
+    scene.add(refPlaneHighlightGroup);
+
+    function clearRefPlaneSelection() {
+      selectedRefPlane = null;
+      while (refPlaneHighlightGroup.children.length > 0) {
+        refPlaneHighlightGroup.remove(refPlaneHighlightGroup.children[0]);
+      }
+      if (btnNormalTo) {
+        btnNormalTo.classList.remove('bg-cadAccentSoft', 'border-cadAccent', 'text-cadAccent');
+      }
+    }
+
+    function alignNormalToRefPlane() {
+      if (!selectedRefPlane) {
+        showToast('請先在模型上點擊一個面作為參考平面');
+        return;
+      }
+      const dist = activeCamera.position.distanceTo(controls.target);
+      animateCameraToDir(selectedRefPlane.normal, dist);
+      showToast('已正視於所選參考平面 (Ctrl+8)');
+    }
+
     const measureGroup = new THREE.Group();
     scene.add(measureGroup);
     const hoverPreviewGroup = new THREE.Group();
@@ -859,6 +1117,31 @@
     };
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Control') controls.mouseButtons.MIDDLE = THREE.MOUSE.PAN;
+      if (e.ctrlKey && (e.key === '8' || e.code === 'Digit8' || e.code === 'Numpad8')) {
+        const tag = document.activeElement?.tagName?.toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || document.activeElement?.isContentEditable) return;
+        e.preventDefault();
+        alignNormalToRefPlane();
+        return;
+      }
+      if (e.ctrlKey && (e.key === '7' || e.code === 'Digit7' || e.code === 'Numpad7')) {
+        const tag = document.activeElement?.tagName?.toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || document.activeElement?.isContentEditable) return;
+        e.preventDefault();
+        const dist = activeCamera.position.distanceTo(controls.target);
+        const isoDir = new THREE.Vector3(1, 0.85, 1).normalize();
+        animateCameraToDir(isoDir, dist);
+        showToast('已切換至等角視圖 (Ctrl+7)');
+        return;
+      }
+      if (e.code === 'Space') {
+        const tag = document.activeElement?.tagName?.toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || document.activeElement?.isContentEditable) return;
+        e.preventDefault();
+        viewDropdown.classList.add('hidden');
+        viewChevron.classList.remove('rotate-180');
+        setViewSelectorEnabled(!viewSelectorEnabled);
+      }
     });
     window.addEventListener('keyup', (e) => {
       if (e.key === 'Control') controls.mouseButtons.MIDDLE = THREE.MOUSE.ROTATE;
@@ -951,6 +1234,32 @@
       ]
     );
     vcScene.add(vcCube);
+
+    // ViewCube 點擊切換視角
+    const vcRaycaster = new THREE.Raycaster();
+    const vcPointer = new THREE.Vector2();
+    const vcFaceDirs = [
+      new THREE.Vector3(1, 0, 0),  // 右
+      new THREE.Vector3(-1, 0, 0), // 左
+      new THREE.Vector3(0, 1, 0),  // 頂
+      new THREE.Vector3(0, -1, 0), // 底
+      new THREE.Vector3(0, 0, 1),  // 前
+      new THREE.Vector3(0, 0, -1)  // 後
+    ];
+    vcRenderer.domElement.addEventListener('click', (e) => {
+      const rect = vcRenderer.domElement.getBoundingClientRect();
+      vcPointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      vcPointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      vcRaycaster.setFromCamera(vcPointer, vcCamera);
+      const hits = vcRaycaster.intersectObject(vcCube, false);
+      if (hits.length > 0 && hits[0].face) {
+        const dir = vcFaceDirs[hits[0].face.materialIndex];
+        if (dir) {
+          const dist = activeCamera.position.distanceTo(controls.target);
+          animateCameraToDir(dir, dist);
+        }
+      }
+    });
 
     // 移動零件狀態與 TransformControls
     let moveEnabled = false;
@@ -1334,28 +1643,84 @@
     }
 
     function makeMeasureLabelSprite(text) {
+      const prefix = '距離:';
+      const valText = text.startsWith('Ø') ? text : text;
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
-      canvas.width = 256;
-      canvas.height = 64;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-      ctx.beginPath();
-      ctx.roundRect(8, 8, 240, 48, 16);
-      ctx.fill();
-      ctx.strokeStyle = '#14B8A6';
-      ctx.lineWidth = 3;
-      ctx.stroke();
+      canvas.width = 320;
+      canvas.height = 68;
+
+      const x = 6, y = 6, h = 50;
+      const leftW = 110, rightW = 196;
+      const totalW = leftW + rightW;
+
+      // 右下硬陰影
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(x + 4, y + 4, totalW, h);
+
+      // 左側紅底（「距離:」）
+      ctx.fillStyle = '#FF0000';
+      ctx.fillRect(x, y, leftW, h);
+
+      // 右側白底（數值）
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '600 24px Inter, sans-serif';
+      ctx.fillRect(x + leftW, y, rightW, h);
+
+      // 外框與分隔線
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(x, y, totalW, h);
+      ctx.beginPath();
+      ctx.moveTo(x + leftW, y);
+      ctx.lineTo(x + leftW, y + h);
+      ctx.stroke();
+
+      // 左側白色文字
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '600 26px "Noto Sans TC", Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, 128, 33);
+      ctx.fillText(text.startsWith('Ø') ? '孔徑:' : prefix, x + leftW / 2, y + h / 2 + 1);
+
+      // 右側黑色數值
+      ctx.fillStyle = '#000000';
+      ctx.font = '600 26px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(valText, x + leftW + rightW / 2, y + h / 2 + 1);
+
       const tex = new THREE.CanvasTexture(canvas);
       const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true });
       const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(28, 7, 1);
+      sprite.scale.set(38, 8.2, 1);
       sprite.renderOrder = 1001;
       return sprite;
+    }
+
+    function addMeasureCallout(midPt, text, offsetVec = new THREE.Vector3(24, -18, 12)) {
+      const dot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.85, 14, 14),
+        new THREE.MeshBasicMaterial({ color: 0x000000, depthTest: false })
+      );
+      dot.position.copy(midPt);
+      dot.renderOrder = 1000;
+      measureGroup.add(dot);
+
+      const labelPos = midPt.clone().add(offsetVec);
+      const leaderLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([midPt, labelPos]),
+        new THREE.LineBasicMaterial({ color: 0x000000, depthTest: false })
+      );
+      leaderLine.renderOrder = 999;
+      measureGroup.add(leaderLine);
+
+      const label = makeMeasureLabelSprite(text);
+      label.position.copy(labelPos);
+      label.userData.isMeasureLabel = true;
+      label.userData.anchorPt = midPt.clone();
+      label.userData.leaderLine = leaderLine;
+      measureGroup.add(label);
+      measureLabels.push(label);
     }
 
     function getSnappedPoint(hit) {
@@ -1934,6 +2299,7 @@
       rotateControl.detach();
       clearMoveSelection();
       clearMeasure();
+      clearRefPlaneSelection();
       applyStyleAll();
       rebuildPartsList();
       renderTabs();
@@ -2185,13 +2551,15 @@
 
     function clearMeasure() {
       measurePoints = []; measureFaces = []; measureLines = []; measureHoles = [];
+      measureLabels = [];
+      draggingMeasureLabel = null;
       while (measureGroup.children.length > 0) measureGroup.remove(measureGroup.children[0]);
       updateMeasureResultText();
     }
 
     function addMeasureMarker(pos, color = 0x0F766E) {
       const m = new THREE.Mesh(
-        new THREE.SphereGeometry(2.2, 16, 16),
+        new THREE.SphereGeometry(0.95, 16, 16),
         new THREE.MeshBasicMaterial({ color, depthTest: false })
       );
       m.position.copy(pos);
@@ -2225,6 +2593,33 @@
     let pointerDownPos = { x: 0, y: 0 };
 
     renderer.domElement.addEventListener('pointermove', (e) => {
+      if (viewSelectorEnabled) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, activeCamera);
+        const vsHits = raycaster.intersectObjects(vsFaceMeshes, false);
+        if (vsHoveredMesh && (!vsHits.length || vsHits[0].object !== vsHoveredMesh)) {
+          vsHoveredMesh.material.color.setHex(0x94A3B8);
+          vsHoveredMesh.material.opacity = 0.14;
+          vsHoveredMesh = null;
+        }
+        if (vsHits.length > 0) {
+          const hitMesh = vsHits[0].object;
+          if (vsHoveredMesh !== hitMesh) {
+            vsHoveredMesh = hitMesh;
+            vsHoveredMesh.material.color.setHex(0x0D9488);
+            vsHoveredMesh.material.opacity = 0.36;
+          }
+          if (vsLabelEl) {
+            vsLabelEl.textContent = hitMesh.userData.viewLabel || '';
+            vsLabelEl.classList.remove('hidden');
+          }
+        } else if (vsLabelEl) {
+          vsLabelEl.classList.add('hidden');
+        }
+        return;
+      }
       if (moveEnabled) updateFreeDragCursor();
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -2241,11 +2636,11 @@
         snapIndicator.visible = false;
         if (measureMode === 'p2p') {
           const snapped = getSnappedPoint(hits[0]);
-          if (snapped) hoverPreviewGroup.add(createHighlightPoint(snapped.point, 3.2, 0x22D3EE, 999));
+          if (snapped) hoverPreviewGroup.add(createHighlightPoint(snapped.point, 1.05, 0x22D3EE, 999));
         } else if (measureMode === 'l2l') {
           const edge = getNearestEdge(hits[0]);
           if (edge) {
-            const tube = createHighlightEdgeTube(edge.start, edge.end, 0.95, 0x22D3EE, 998);
+            const tube = createHighlightEdgeTube(edge.start, edge.end, 0.42, 0x22D3EE, 998);
             if (tube) hoverPreviewGroup.add(tube);
           }
         } else if (measureMode === 'f2f') {
@@ -2255,7 +2650,7 @@
           const hole = detectHoleFromHit(hits[0]);
           if (hole) {
             const ring = new THREE.Mesh(
-              new THREE.RingGeometry(Math.max(hole.radius - 0.6, 0.2), hole.radius + 0.6, 36),
+              new THREE.RingGeometry(Math.max(hole.radius - 0.45, 0.2), hole.radius + 0.45, 36),
               new THREE.MeshBasicMaterial({ color: 0x0D9488, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.9 })
             );
             ring.position.copy(hole.center);
@@ -2263,7 +2658,7 @@
             ring.renderOrder = 999;
             hoverPreviewGroup.add(ring);
             const cDot = new THREE.Mesh(
-              new THREE.SphereGeometry(2.0, 12, 12),
+              new THREE.SphereGeometry(0.95, 12, 12),
               new THREE.MeshBasicMaterial({ color: 0x0D9488, depthTest: false })
             );
             cDot.position.copy(hole.center);
@@ -2280,6 +2675,23 @@
     renderer.domElement.addEventListener('pointerdown', (e) => {
       pointerDownPos.x = e.clientX;
       pointerDownPos.y = e.clientY;
+
+      if (measureLabels.length > 0) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, activeCamera);
+        const lHits = raycaster.intersectObjects(measureLabels, false);
+        if (lHits.length > 0) {
+          draggingMeasureLabel = lHits[0].object;
+          controls.enabled = false;
+          const camDir = new THREE.Vector3();
+          activeCamera.getWorldDirection(camDir);
+          measureDragPlane.setFromNormalAndCoplanarPoint(camDir, draggingMeasureLabel.position);
+          e.stopPropagation();
+          return;
+        }
+      }
 
       if (moveEnabled && currentMoveMode === 'free' && selectedMoveMeshes.length > 0) {
         const rect = renderer.domElement.getBoundingClientRect();
@@ -2317,6 +2729,23 @@
     });
 
     renderer.domElement.addEventListener('pointermove', (e) => {
+      if (draggingMeasureLabel) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, activeCamera);
+        if (raycaster.ray.intersectPlane(measureDragPlane, measureDragHit)) {
+          draggingMeasureLabel.position.copy(measureDragHit);
+          const line = draggingMeasureLabel.userData.leaderLine;
+          const anchor = draggingMeasureLabel.userData.anchorPt;
+          if (line && anchor) {
+            line.geometry.setFromPoints([anchor, draggingMeasureLabel.position]);
+            line.geometry.attributes.position.needsUpdate = true;
+          }
+        }
+        return;
+      }
+
       if (isFreeDragging) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -2338,21 +2767,92 @@
         pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointer, activeCamera);
         if (raycaster.ray.intersectPlane(sectionDragPlane, sectionDragIntersect)) {
-          sectionOffsetMm = sectionDragIntersect[sectionAxis];
+          sectionOffsetMm = sectionAxis === 'x' ? sectionDragIntersect.x : sectionAxis === 'y' ? sectionDragIntersect.y : sectionDragIntersect.z;
           updateClipPlane();
         }
       }
     });
 
-    window.addEventListener('pointerup', () => {
+    function setViewSelectorEnabled(enabled) {
+      viewSelectorEnabled = enabled;
+      viewSelectorGroup.visible = enabled;
+      if (vsLabelEl) vsLabelEl.classList.add('hidden');
+      if (btnViewSelector) {
+        btnViewSelector.classList.toggle('bg-cadAccentSoft', enabled);
+        btnViewSelector.classList.toggle('border-cadAccent', enabled);
+      }
+      if (enabled) {
+        const box = new THREE.Box3().setFromObject(modelGroup);
+        if (!box.isEmpty()) {
+          const center = box.getCenter(new THREE.Vector3());
+          const size = box.getSize(new THREE.Vector3());
+          const radius = Math.max(size.x, size.y, size.z, 60) * 0.85;
+          viewSelectorGroup.position.copy(center);
+          viewSelectorGroup.scale.setScalar(radius);
+        }
+      }
+    }
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (draggingMeasureLabel) {
+        draggingMeasureLabel = null;
+        controls.enabled = true;
+        return;
+      }
       if (isFreeDragging) {
         isFreeDragging = false;
         controls.enabled = true;
+        return;
       }
-      if (isDraggingSection) { isDraggingSection = false; controls.enabled = true; }
-    });
+      if (isDraggingSection) {
+        isDraggingSection = false;
+        controls.enabled = true;
+        return;
+      }
 
-    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (viewSelectorEnabled) {
+        const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (moveDist <= 10) {
+          const rect = renderer.domElement.getBoundingClientRect();
+          pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointer, activeCamera);
+          const vsHits = raycaster.intersectObjects(vsFaceMeshes, false);
+          if (vsHits.length > 0) {
+            const dir = vsHits[0].object.userData.viewDir;
+            const dist = activeCamera.position.distanceTo(controls.target);
+            animateCameraToDir(dir, dist);
+            setViewSelectorEnabled(false);
+          } else {
+            setViewSelectorEnabled(false);
+          }
+        }
+        return;
+      }
+
+      // 一般模式：點擊任意零組件的面作為參考平面並反白
+      if (!measureEnabled && !moveEnabled) {
+        const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (moveDist <= 10) {
+          const rect = renderer.domElement.getBoundingClientRect();
+          pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointer, activeCamera);
+          const hits = raycaster.intersectObjects(getModelMeshes(), false);
+          clearRefPlaneSelection();
+          if (hits.length > 0 && hits[0].face) {
+            const hitNormal = getWorldFaceNormal(hits[0]);
+            selectedRefPlane = { normal: hitNormal, point: hits[0].point.clone() };
+            const hMesh = buildCoplanarFaceHighlight(hits[0], 0x38BDF8, 0.42);
+            if (hMesh) refPlaneHighlightGroup.add(hMesh);
+            if (btnNormalTo) {
+              btnNormalTo.classList.add('bg-cadAccentSoft', 'border-cadAccent', 'text-cadAccent');
+            }
+            showToast('已選取參考平面，點擊「正視於」或按 Ctrl+8 對齊');
+          }
+        }
+        return;
+      }
       if (!measureEnabled && !moveEnabled) return;
       const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (moveDist > 14) return;
@@ -2409,13 +2909,12 @@
               const diff = new THREE.Vector3().subVectors(f2.point, f1.point);
               const signedDist = diff.dot(f1.normal);
               const projEnd = f1.point.clone().addScaledVector(f1.normal, signedDist);
-              const connTube = createHighlightEdgeTube(f1.point, projEnd, 0.65, 0x0F766E, 998);
+              const connTube = createHighlightEdgeTube(f1.point, projEnd, 0.35, 0xFF0000, 998);
               if (connTube) measureGroup.add(connTube);
-              measureGroup.add(createHighlightPoint(f1.point, 2.6, 0xFACC15, 999));
-              measureGroup.add(createHighlightPoint(projEnd, 2.6, 0xF43F5E, 999));
-              const label = makeMeasureLabelSprite(formatDist(Math.abs(signedDist)));
-              label.position.copy(new THREE.Vector3().addVectors(f1.point, projEnd).multiplyScalar(0.5));
-              measureGroup.add(label);
+              measureGroup.add(createHighlightPoint(f1.point, 0.95, 0xFF0000, 999));
+              measureGroup.add(createHighlightPoint(projEnd, 0.95, 0xFF0000, 999));
+              const mid = new THREE.Vector3().addVectors(f1.point, projEnd).multiplyScalar(0.5);
+              addMeasureCallout(mid, formatDist(Math.abs(signedDist)));
             }
           }
           updateMeasureResultText();
@@ -2427,18 +2926,17 @@
           const edge = getNearestEdge(hits[0]);
           if (!edge) return;
           measureLines.push(edge);
-          const selTube = createHighlightEdgeTube(edge.start, edge.end, 1.05, measureLines.length === 1 ? 0xFACC15 : 0xF43F5E, 999);
+          const selTube = createHighlightEdgeTube(edge.start, edge.end, 0.48, measureLines.length === 1 ? 0xFACC15 : 0xF43F5E, 999);
           if (selTube) measureGroup.add(selTube);
 
           if (measureLines.length === 2) {
             const res = closestPointsBetweenSegments(measureLines[0].start, measureLines[0].end, measureLines[1].start, measureLines[1].end);
-            const connTube = createHighlightEdgeTube(res.p1, res.p2, 0.65, 0x0F766E, 998);
+            const connTube = createHighlightEdgeTube(res.p1, res.p2, 0.35, 0xFF0000, 998);
             if (connTube) measureGroup.add(connTube);
-            addMeasureMarker(res.p1, 0x0F766E);
-            addMeasureMarker(res.p2, 0x0F766E);
-            const label = makeMeasureLabelSprite(formatDist(res.dist));
-            label.position.copy(new THREE.Vector3().addVectors(res.p1, res.p2).multiplyScalar(0.5));
-            measureGroup.add(label);
+            addMeasureMarker(res.p1, 0xFF0000);
+            addMeasureMarker(res.p2, 0xFF0000);
+            const mid = new THREE.Vector3().addVectors(res.p1, res.p2).multiplyScalar(0.5);
+            addMeasureCallout(mid, formatDist(res.dist));
           }
           updateMeasureResultText();
           return;
@@ -2449,7 +2947,7 @@
           const hole = detectHoleFromHit(hits[0]);
           if (!hole) { showToast('未偵測到圓柱面，請點擊圓孔或圓柱側面'); return; }
           measureHoles.push(hole);
-          addMeasureMarker(hole.center, 0xE11D48);
+          addMeasureMarker(hole.center, 0xFF0000);
 
           const ring = new THREE.Mesh(
             new THREE.RingGeometry(Math.max(hole.radius - 0.6, 0.2), hole.radius + 0.6, 36),
@@ -2461,19 +2959,12 @@
           measureGroup.add(ring);
 
           if (measureHoles.length === 2) {
-            const line = new THREE.Line(
-              new THREE.BufferGeometry().setFromPoints([measureHoles[0].center, measureHoles[1].center]),
-              new THREE.LineBasicMaterial({ color: 0x0F766E, depthTest: false })
-            );
-            line.renderOrder = 998;
-            measureGroup.add(line);
-            const label = makeMeasureLabelSprite(formatDist(measureHoles[0].center.distanceTo(measureHoles[1].center)));
-            label.position.copy(new THREE.Vector3().addVectors(measureHoles[0].center, measureHoles[1].center).multiplyScalar(0.5));
-            measureGroup.add(label);
+            const connTube = createHighlightEdgeTube(measureHoles[0].center, measureHoles[1].center, 0.35, 0xFF0000, 998);
+            if (connTube) measureGroup.add(connTube);
+            const mid = new THREE.Vector3().addVectors(measureHoles[0].center, measureHoles[1].center).multiplyScalar(0.5);
+            addMeasureCallout(mid, formatDist(measureHoles[0].center.distanceTo(measureHoles[1].center)));
           } else {
-            const label = makeMeasureLabelSprite(`Ø ${formatDist(hole.radius * 2)}`);
-            label.position.copy(hole.center).addScaledVector(hole.axis, 12);
-            measureGroup.add(label);
+            addMeasureCallout(hole.center, `Ø ${formatDist(hole.radius * 2)}`, hole.axis.clone().multiplyScalar(18).add(new THREE.Vector3(14, -10, 0)));
           }
           updateMeasureResultText();
           return;
@@ -2484,15 +2975,14 @@
         const pt = snapped.point;
         if (measurePoints.length >= 2) clearMeasure();
         measurePoints.push(pt);
-        measureGroup.add(createHighlightPoint(pt, 3.0, measurePoints.length === 1 ? 0xFACC15 : 0xF43F5E, 999));
+        measureGroup.add(createHighlightPoint(pt, 0.95, 0xFF0000, 999));
 
         if (measurePoints.length === 2) {
           const prev = measurePoints[0];
-          const connTube = createHighlightEdgeTube(prev, pt, 0.65, 0x0F766E, 998);
+          const connTube = createHighlightEdgeTube(prev, pt, 0.35, 0xFF0000, 998);
           if (connTube) measureGroup.add(connTube);
-          const label = makeMeasureLabelSprite(formatDist(prev.distanceTo(pt)));
-          label.position.copy(new THREE.Vector3().addVectors(prev, pt).multiplyScalar(0.5));
-          measureGroup.add(label);
+          const mid = new THREE.Vector3().addVectors(prev, pt).multiplyScalar(0.5);
+          addMeasureCallout(mid, formatDist(prev.distanceTo(pt)));
         }
         updateMeasureResultText();
       }
@@ -2939,6 +3429,32 @@
       const open = viewDropdown.classList.contains('hidden');
       viewDropdown.classList.toggle('hidden', !open);
       viewChevron.classList.toggle('rotate-180', open);
+    });
+    btnViewSelector?.addEventListener('click', () => {
+      viewDropdown.classList.add('hidden');
+      viewChevron.classList.remove('rotate-180');
+      setViewSelectorEnabled(!viewSelectorEnabled);
+    });
+    btnNormalTo?.addEventListener('click', () => {
+      viewDropdown.classList.add('hidden');
+      viewChevron.classList.remove('rotate-180');
+      alignNormalToRefPlane();
+    });
+    document.querySelectorAll('.dmode-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        displayMode = btn.dataset.dmode;
+        applyStyleAll();
+        document.querySelectorAll('.dmode-btn').forEach((b) => {
+          const act = b === btn;
+          b.className = `dmode-btn w-10 h-10 flex items-center justify-center rounded-xl transition ${act ? 'bg-cadAccentSoft text-cadAccent' : 'text-slate-600 hover:bg-slate-100'}`;
+        });
+        const svgEl = btn.querySelector('svg');
+        if (svgEl && iconDisplayMode) iconDisplayMode.innerHTML = svgEl.innerHTML;
+        displayModeDropdown.classList.add('hidden');
+        displayModeDropdown.classList.remove('flex');
+        displayModeChevron?.classList.remove('rotate-180');
+      });
     });
     document.querySelectorAll('.view-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
