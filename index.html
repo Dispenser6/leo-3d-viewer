@@ -109,10 +109,15 @@
   <!-- 左側放大版浮動工具列 -->
   <aside class="fixed top-12 left-2 sm:top-14 sm:left-4 z-20 flex flex-col gap-2 sm:gap-2.5 bg-white/90 backdrop-blur-md border border-slate-200/90 p-2 sm:p-2.5 rounded-2xl shadow-md">
     <button id="btn-open" title="匯入 .STEP / .IGES" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition">
-      <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+      <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+        <!-- 後方資料夾本體 -->
+        <path d="M3 19V7a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v1" fill="currentColor" fill-opacity="0.08" />
+        <!-- 前方打開的資料夾蓋片 -->
+        <path d="M3 19l2.4-8.2A1.5 1.5 0 0 1 6.8 9.8H21l-2.3 9.2H3z" fill="currentColor" fill-opacity="0.04" />
+        <!-- 從上方彎入資料夾的粗弧形向下箭頭 -->
+        <path d="M11.5 4.2c2.8.5 4.6 2.8 4.8 5.6h2.2l-3.7 4.2-3.7-4.2h2.2c-.2-2-.9-3.9-1.8-5.6z" fill="#FFFFFF" stroke="currentColor" stroke-width="1.5" />
       </svg>
-      <span class="text-xs sm:text-[13px] font-medium mt-1 leading-none">開檔</span>
+      <span class="text-xs sm:text-[13px] font-medium mt-1 leading-none">開啟</span>
     </button>
 
     <div class="h-px bg-slate-200 mx-1 sm:mx-1.5 my-0.5"></div>
@@ -120,10 +125,13 @@
     <!-- 切換多色分件 / 統一原色 -->
     <div class="relative flex items-center">
       <button id="btn-color-mode" title="切換零組件配色（多色分件 / 統一原色）" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 border border-transparent transition">
-        <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-          <circle cx="9" cy="10" r="4" />
-          <circle cx="15" cy="10" r="4" />
-          <circle cx="12" cy="15" r="4" />
+        <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" viewBox="0 0 24 24">
+          <!-- 頂面 -->
+          <path d="M12 3L20.5 7.75L12 12.5L3.5 7.75L12 3Z" fill="currentColor" fill-opacity="0.10" />
+          <!-- 左側面 -->
+          <path d="M3.5 7.75V16.25L12 21V12.5L3.5 7.75Z" fill="currentColor" fill-opacity="0.28" />
+          <!-- 右側面 -->
+          <path d="M20.5 7.75V16.25L12 21V12.5L20.5 7.75Z" fill="currentColor" fill-opacity="0.50" />
         </svg>
         <span id="label-color-mode" class="text-xs sm:text-[13px] font-medium mt-1 leading-none">多色</span>
       </button>
@@ -229,10 +237,10 @@
     </button>
   </aside>
 
-  <!-- 右下角彈出式零件樹（模型結構）面板 -->
+  <!-- 右下角彈出式零組件面板 -->
   <section id="parts-panel" class="fixed bottom-14 right-3 sm:bottom-16 sm:right-4 z-30 hidden w-72 max-h-[50vh] bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-lg flex-col overflow-hidden">
     <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-100">
-      <span class="text-xs font-semibold text-slate-700">模型結構</span>
+      <span class="text-xs font-semibold text-slate-700">零組件</span>
       <div class="flex items-center gap-2.5">
         <button id="btn-parts-restore" class="hidden text-xs font-medium text-amber-600 hover:underline">還原</button>
         <button id="btn-parts-show-all" class="text-xs font-medium text-cadAccent hover:underline">全部顯示</button>
@@ -437,7 +445,7 @@
 
   <!-- 右下角可點擊狀態列 -->
   <footer class="fixed bottom-2.5 right-2 sm:bottom-4 sm:right-4 z-20 max-w-[calc(100%-6.5rem)]">
-    <button id="btn-parts" title="點擊展開/收合模型結構" class="flex items-center gap-1.5 sm:gap-2 bg-white/90 hover:bg-white active:bg-cadAccentSoft backdrop-blur-md border border-slate-200/90 hover:border-cadAccent px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl shadow-md transition max-w-full">
+    <button id="btn-parts" title="點擊展開/收合零組件" class="flex items-center gap-1.5 sm:gap-2 bg-white/90 hover:bg-white active:bg-cadAccentSoft backdrop-blur-md border border-slate-200/90 hover:border-cadAccent px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl shadow-md transition max-w-full">
       <p id="status-text" class="text-[11px] sm:text-sm text-slate-700 truncate">目前模型：簡易機構示意零件（3 個實體）</p>
       <svg id="parts-chevron" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
