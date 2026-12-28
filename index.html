@@ -536,10 +536,24 @@
   </section>
 
   <!-- 底部爆炸圖控制條 -->
-  <section id="explode-bar" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 hidden w-[calc(100%-1rem)] max-w-md bg-white/95 backdrop-blur-md border border-slate-200/90 px-4 py-2.5 rounded-2xl shadow-lg items-center gap-3">
+  <section id="explode-bar" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 hidden w-[calc(100%-1rem)] max-w-lg bg-white/95 backdrop-blur-md border border-slate-200/90 px-4 py-2.5 rounded-2xl shadow-lg items-center gap-3">
     <span class="text-xs font-semibold text-slate-600 shrink-0">爆炸</span>
     <input id="explode-slider" type="range" min="0" max="100" value="0" class="cad-slider flex-1" />
     <span id="explode-val" class="text-xs font-mono text-slate-600 w-9 text-right">0%</span>
+    <select id="explode-speed" title="復原組裝速度" class="px-1.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded-lg focus:outline-none focus:border-cadAccent cursor-pointer shrink-0">
+      <option value="0.1">0.1x</option>
+      <option value="0.25">0.25x</option>
+      <option value="0.5">0.5x</option>
+      <option value="1" selected>1x</option>
+      <option value="2">2x</option>
+    </select>
+    <button id="btn-explode-lines" type="button" title="顯示 / 隱藏爆炸線" class="p-1.5 rounded-lg bg-cadAccentSoft text-cadAccent border border-teal-200 hover:bg-teal-100 transition shrink-0 flex items-center justify-center">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="20" x2="20" y2="4" stroke-dasharray="3.5 3" />
+        <circle cx="4" cy="20" r="1.8" fill="currentColor" stroke="none" />
+        <circle cx="20" cy="4" r="1.8" fill="currentColor" stroke="none" />
+      </svg>
+    </button>
     <button id="btn-explode-reset" class="px-2.5 py-1 text-xs font-medium text-cadAccent bg-cadAccentSoft hover:bg-teal-100 rounded-lg transition shrink-0">復原</button>
   </section>
 
@@ -597,6 +611,9 @@
           <button id="btn-unit-mm" class="px-2 py-1 text-xs font-semibold rounded-md bg-white text-cadAccent shadow-sm transition">mm</button>
           <button id="btn-unit-in" class="px-2 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-800 transition">in</button>
         </div>
+        <button id="btn-measure-pin" type="button" title="保留標註（量測後不自動清除）" class="px-2.5 py-1.5 text-xs sm:text-[13px] font-medium text-cadAccent bg-cadAccentSoft border border-teal-200 rounded-lg transition">保留</button>
+        <button id="btn-measure-auto" type="button" title="自動對齊標註到最佳位置（不重疊、不遮擋模型）" class="px-2.5 py-1.5 text-xs sm:text-[13px] font-medium text-cadAccent bg-cadAccentSoft hover:bg-teal-100 border border-teal-200 rounded-lg transition">自動對齊</button>
+        <button id="btn-measure-undo" type="button" title="復原上一次刪除的標註" class="px-2.5 py-1.5 text-xs sm:text-[13px] font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition disabled:opacity-40" disabled>復原</button>
         <button id="btn-measure-clear" class="px-2.5 py-1.5 text-xs sm:text-[13px] font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition">清除</button>
       </div>
     </div>
@@ -687,10 +704,16 @@
     const explodeBar = document.getElementById('explode-bar');
     const explodeSlider = document.getElementById('explode-slider');
     const explodeVal = document.getElementById('explode-val');
+    const explodeSpeedSelect = document.getElementById('explode-speed');
+    const btnExplodeLines = document.getElementById('btn-explode-lines');
     const btnExplodeReset = document.getElementById('btn-explode-reset');
+    let showExplodeLines = true;
     const btnMeasure = document.getElementById('btn-measure');
     const measureBar = document.getElementById('measure-bar');
     const measureInfo = document.getElementById('measure-info');
+    const btnMeasurePin = document.getElementById('btn-measure-pin');
+    const btnMeasureAuto = document.getElementById('btn-measure-auto');
+    const btnMeasureUndo = document.getElementById('btn-measure-undo');
     const btnMeasureClear = document.getElementById('btn-measure-clear');
     const btnUnitMm = document.getElementById('btn-unit-mm');
     const btnUnitIn = document.getElementById('btn-unit-in');
@@ -809,11 +832,16 @@
     let measureEnabled = false;
     let measureMode = 'p2p'; // 'p2p' | 'f2f' | 'l2l' | 'hole'
     let measureUnit = 'mm';  // 'mm' | 'in'
+    let keepAnnotations = true; // 預設開啟：多重量測自動保留標註，按下「清除」才刪除
     let measurePoints = [];
     let measureFaces = [];
     let measureLines = [];
     let measureHoles = [];
     let measureLabels = [];
+    let measureAnnotations = []; // 每筆完整標註群組 { group, label }
+    let selectedAnnotation = null;
+    let measureUndoStack = [];
+    let currentAnnotationGroup = null;
     let draggingMeasureLabel = null;
     const measureDragPlane = new THREE.Plane();
     const measureDragHit = new THREE.Vector3();
@@ -823,6 +851,8 @@
     const viewSelectorGroup = new THREE.Group();
     viewSelectorGroup.visible = false;
     scene.add(viewSelectorGroup);
+    const explodeLinesGroup = new THREE.Group();
+    scene.add(explodeLinesGroup);
     let viewSelectorEnabled = false;
     let vsFaceMeshes = [];
     let vsHoveredMesh = null;
@@ -1054,7 +1084,7 @@
     const hoverPreviewGroup = new THREE.Group();
     scene.add(hoverPreviewGroup);
     const snapIndicator = new THREE.Mesh(
-      new THREE.SphereGeometry(2.5, 16, 16),
+      new THREE.SphereGeometry(0.95, 16, 16),
       new THREE.MeshBasicMaterial({ color: 0x22D3EE, depthTest: false, transparent: true, opacity: 0.9 })
     );
     snapIndicator.visible = false;
@@ -1265,17 +1295,400 @@
     let moveEnabled = false;
     let currentMoveMode = 'translate';
     let selectedMoveMeshes = [];
-    const movePivot = new THREE.Group();
+    let isFreeDragging = false;
+    const freeDragPlane = new THREE.Plane();
+    const freeDragLastPt = new THREE.Vector3();
+    const freeDragCurPt = new THREE.Vector3();
+    let isDraggingSection = false;
+    const sectionDragPlane = new THREE.Plane();
+    const sectionDragIntersect = new THREE.Vector3();
+
+    // 建立帶有 45° 工程斜線紋理的剖面平面材質
+    function createSectionHatchTexture(isOutOfBounds = false) {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = isOutOfBounds ? 'rgba(239, 68, 68, 0.14)' : 'rgba(15, 118, 110, 0.08)';
+      ctx.fillRect(0, 0, 64, 64);
+      ctx.strokeStyle = isOutOfBounds ? 'rgba(239, 68, 68, 0.72)' : 'rgba(15, 118, 110, 0.58)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      // 使用 16（64 的因數）確保 45° 斜線在貼圖邊界 100% 無縫銜接、不會斷成鋸齒
+      for (let i = -64; i <= 128; i += 16) {
+        ctx.moveTo(i, 64);
+        ctx.lineTo(i + 64, 0);
+      }
+      ctx.stroke();
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      tex.repeat.set(6, 6);
+      return tex;
+    }
+
+    const sectionHatchTexNormal = createSectionHatchTexture(false);
+    const sectionHatchTexAlert = createSectionHatchTexture(true);
+
+    const sectionPlaneGeo = new THREE.PlaneGeometry(1, 1);
+    const sectionPlaneMat = new THREE.MeshBasicMaterial({
+      map: sectionHatchTexNormal,
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const sectionPlaneMesh = new THREE.Mesh(sectionPlaneGeo, sectionPlaneMat);
+    const sectionPlaneBorder = new THREE.LineSegments(
+      new THREE.EdgesGeometry(sectionPlaneGeo),
+      new THREE.LineBasicMaterial({ color: 0x0F766E, transparent: true, opacity: 0.75 })
+    );
+    sectionPlaneMesh.add(sectionPlaneBorder);
+    sectionPlaneMesh.visible = false;
+    scene.add(sectionPlaneMesh);
+
+    function applyStyleToMesh(mesh) {
+      if (!mesh || !mesh.isMesh) return;
+      const mat = mesh.material;
+      if (mat) {
+        if (displayMode === 'wireframe') {
+          mat.color.setHex(0xF4F4F4);
+          if (mat.emissive) {
+            mat.emissive.setHex(0xF4F4F4);
+            mat.emissiveIntensity = 1.0;
+          }
+        } else {
+          const targetColor = colorMode === 'mono' ? selectedMonoColor : (mesh.userData.multiColor ?? 0x94A3B8);
+          mat.color.setHex(targetColor);
+          if (mat.emissive) {
+            mat.emissive.setHex(0x000000);
+            mat.emissiveIntensity = 0;
+          }
+        }
+        mat.clippingPlanes = sectionEnabled ? [clipPlane] : [];
+        mat.needsUpdate = true;
+      }
+      if (mesh.userData.edgeLine) {
+        mesh.userData.edgeLine.visible = displayMode !== 'shaded';
+        if (mesh.userData.edgeLine.material) {
+          mesh.userData.edgeLine.material.opacity = displayMode === 'wireframe' ? 0.95 : 0.72;
+          mesh.userData.edgeLine.material.clippingPlanes = sectionEnabled ? [clipPlane] : [];
+          mesh.userData.edgeLine.material.needsUpdate = true;
+        }
+      }
+    }
+
+    function applyStyleAll() {
+      getModelMeshes().forEach((m) => applyStyleToMesh(m));
+    }
+
+    function updateClipPlane() {
+      const box = new THREE.Box3().setFromObject(modelGroup);
+      const center = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
+      const size = box.isEmpty() ? new THREE.Vector3(100, 100, 100) : box.getSize(new THREE.Vector3());
+      const minBound = sectionAxis === 'x' ? box.min.x : sectionAxis === 'y' ? box.min.y : box.min.z;
+      const maxBound = sectionAxis === 'x' ? box.max.x : sectionAxis === 'y' ? box.max.y : box.max.z;
+      const axisSize = Math.max(maxBound - minBound, 10);
+      const maxOvershoot = Math.max(axisSize * 0.15, 10); // 最多允許超出模型 15%（或 10mm）即停止
+
+      // 限制剖面偏移範圍，超過太多時讓反紅的剖面平面停在緩衝邊界
+      if (!box.isEmpty()) {
+        sectionOffsetMm = THREE.MathUtils.clamp(sectionOffsetMm, minBound - maxOvershoot, maxBound + maxOvershoot);
+      }
+
+      const normal = new THREE.Vector3(
+        sectionAxis === 'x' ? -sectionFlip : 0,
+        sectionAxis === 'y' ? -sectionFlip : 0,
+        sectionAxis === 'z' ? -sectionFlip : 0
+      );
+      clipPlane.set(normal, sectionOffsetMm * sectionFlip);
+      if (sectionInput) {
+        const displayVal = measureUnit === 'in' ? sectionOffsetMm / 25.4 : sectionOffsetMm;
+        if (document.activeElement !== sectionInput) {
+          sectionInput.value = displayVal.toFixed(1);
+        }
+      }
+      if (sectionUnitLabel) {
+        sectionUnitLabel.textContent = measureUnit;
+      }
+      sectionPlaneMesh.visible = sectionEnabled;
+      if (sectionEnabled) {
+        const pad = 1.15; // 只比模型該切面外框大 15%
+        let w = 100, h = 100;
+        if (sectionAxis === 'x') {
+          w = Math.max(size.z, 10) * pad;
+          h = Math.max(size.y, 10) * pad;
+          sectionPlaneMesh.position.set(sectionOffsetMm, center.y, center.z);
+          sectionPlaneMesh.rotation.set(0, Math.PI / 2, 0);
+        } else if (sectionAxis === 'y') {
+          w = Math.max(size.x, 10) * pad;
+          h = Math.max(size.z, 10) * pad;
+          sectionPlaneMesh.position.set(center.x, sectionOffsetMm, center.z);
+          sectionPlaneMesh.rotation.set(-Math.PI / 2, 0, 0);
+        } else {
+          w = Math.max(size.x, 10) * pad;
+          h = Math.max(size.y, 10) * pad;
+          sectionPlaneMesh.position.set(center.x, center.y, sectionOffsetMm);
+          sectionPlaneMesh.rotation.set(0, 0, 0);
+        }
+        sectionPlaneMesh.scale.set(w, h, 1);
+        const isOutOfBounds = !box.isEmpty() && (sectionOffsetMm < minBound || sectionOffsetMm > maxBound);
+        const targetTex = isOutOfBounds ? sectionHatchTexAlert : sectionHatchTexNormal;
+        if (sectionPlaneMat.map !== targetTex) {
+          sectionPlaneMat.map = targetTex;
+          sectionPlaneMat.needsUpdate = true;
+        }
+        sectionPlaneBorder.material.color.setHex(isOutOfBounds ? 0xEF4444 : 0x0F766E);
+        if (sectionPlaneMat.map) {
+          const texScale = Math.max(w, h) / 4.5;
+          sectionPlaneMat.map.repeat.set(Math.max(1.5, w / texScale), Math.max(1.5, h / texScale));
+        }
+      }
+    }
+
+    function updateFreeDragCursor() {
+      const el = renderer.domElement;
+      el.classList.remove('cursor-free-drag', 'cursor-move-translate', 'cursor-move-rotate', 'cursor-move-both');
+      if (!moveEnabled) return;
+      if (currentMoveMode === 'free') el.classList.add('cursor-free-drag');
+      else if (currentMoveMode === 'translate') el.classList.add('cursor-move-translate');
+      else if (currentMoveMode === 'rotate') el.classList.add('cursor-move-rotate');
+      else if (currentMoveMode === 'both') el.classList.add('cursor-move-both');
+    }
+
+    function getSnappedPoint(hit) {
+      if (!hit || !hit.object || !hit.face) return null;
+      const posAttr = hit.object.geometry?.attributes?.position;
+      if (!posAttr) return { point: hit.point.clone() };
+      const indices = [hit.face.a, hit.face.b, hit.face.c];
+      let bestPt = null;
+      let bestDist = Infinity;
+      const tmp = new THREE.Vector3();
+      for (const idx of indices) {
+        tmp.fromBufferAttribute(posAttr, idx).applyMatrix4(hit.object.matrixWorld);
+        const d = tmp.distanceTo(hit.point);
+        if (d < bestDist) {
+          bestDist = d;
+          bestPt = tmp.clone();
+        }
+      }
+      return { point: bestPt || hit.point.clone() };
+    }
+
+    function createHighlightPoint(pos, radius = 1.0, color = 0x22D3EE, renderOrder = 999) {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(radius, 16, 16),
+        new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 })
+      );
+      m.position.copy(pos);
+      m.renderOrder = renderOrder;
+      return m;
+    }
+
+    function createHighlightEdgeTube(start, end, radius = 0.4, color = 0x22D3EE, renderOrder = 998) {
+      if (!start || !end || start.distanceTo(end) < 1e-4) return null;
+      const curve = new THREE.LineCurve3(start, end);
+      const geo = new THREE.TubeGeometry(curve, 1, radius, 8, false);
+      const mat = new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.renderOrder = renderOrder;
+      return mesh;
+    }
+
+    function buildCoplanarFaceHighlight(hit, color = 0x38BDF8, opacity = 0.42) {
+      if (!hit || !hit.object || !hit.face) return null;
+      const mesh = hit.object;
+      const posAttr = mesh.geometry?.attributes?.position;
+      if (!posAttr) return null;
+      const hitNormal = getWorldFaceNormal(hit);
+      const hitPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(hitNormal, hit.point);
+      const indexAttr = mesh.geometry.index;
+      const triCount = indexAttr ? indexAttr.count / 3 : posAttr.count / 3;
+      const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+      const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), triN = new THREE.Vector3();
+      const positions = [];
+
+      for (let i = 0; i < triCount; i++) {
+        const i0 = indexAttr ? indexAttr.getX(i * 3) : i * 3;
+        const i1 = indexAttr ? indexAttr.getX(i * 3 + 1) : i * 3 + 1;
+        const i2 = indexAttr ? indexAttr.getX(i * 3 + 2) : i * 3 + 2;
+        vA.fromBufferAttribute(posAttr, i0).applyMatrix4(mesh.matrixWorld);
+        vB.fromBufferAttribute(posAttr, i1).applyMatrix4(mesh.matrixWorld);
+        vC.fromBufferAttribute(posAttr, i2).applyMatrix4(mesh.matrixWorld);
+
+        e1.subVectors(vB, vA);
+        e2.subVectors(vC, vA);
+        triN.crossVectors(e1, e2).normalize();
+        if (triN.dot(hitNormal) > 0.995 && Math.abs(hitPlane.distanceToPoint(vA)) < 0.25) {
+          positions.push(vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z);
+        }
+      }
+      if (positions.length === 0) return null;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      const mat = new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        side: THREE.DoubleSide,
+        depthTest: true,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1
+      });
+      const out = new THREE.Mesh(geo, mat);
+      out.renderOrder = 500;
+      return out;
+    }
+
+    function addMeasureCallout(anchorPt, text, offsetVec = new THREE.Vector3(12, 12, 0)) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(4, 6, 248, 52, 12);
+      else ctx.rect(4, 6, 248, 52);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 26px Inter, Noto Sans TC, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 128, 33);
+
+      const tex = new THREE.CanvasTexture(c);
+      const spriteMat = new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true });
+      const sprite = new THREE.Sprite(spriteMat);
+      sprite.position.copy(anchorPt).add(offsetVec);
+      sprite.scale.set(28, 7, 1);
+      sprite.renderOrder = 1001;
+
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([anchorPt, sprite.position]);
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x0F172A, depthTest: false, transparent: true, opacity: 0.7 });
+      const leaderLine = new THREE.Line(lineGeo, lineMat);
+      leaderLine.renderOrder = 1000;
+
+      sprite.userData.leaderLine = leaderLine;
+      sprite.userData.anchorPt = anchorPt.clone();
+      const targetGroup = currentAnnotationGroup || measureGroup;
+      targetGroup.add(leaderLine);
+      targetGroup.add(sprite);
+      measureLabels.push(sprite);
+      if (currentAnnotationGroup) {
+        const ann = { group: currentAnnotationGroup, label: sprite };
+        sprite.userData.annotation = ann;
+        measureAnnotations.push(ann);
+        currentAnnotationGroup = null;
+      }
+    }
+
+    function updateMeasureUndoBtn() {
+      if (btnMeasureUndo) btnMeasureUndo.disabled = measureUndoStack.length === 0;
+      if (btnMeasureClear) {
+        btnMeasureClear.textContent = selectedAnnotation ? '刪除選取' : '清除';
+      }
+    }
+
+    function setSelectedAnnotation(ann) {
+      if (selectedAnnotation && selectedAnnotation.label) {
+        selectedAnnotation.label.material.color.setHex(0xFFFFFF);
+        if (selectedAnnotation.label.userData.leaderLine) {
+          selectedAnnotation.label.userData.leaderLine.material.color.setHex(0x0F172A);
+        }
+      }
+      selectedAnnotation = ann;
+      if (selectedAnnotation && selectedAnnotation.label) {
+        selectedAnnotation.label.material.color.setHex(0xFCA5A5);
+        if (selectedAnnotation.label.userData.leaderLine) {
+          selectedAnnotation.label.userData.leaderLine.material.color.setHex(0xEF4444);
+        }
+      }
+      updateMeasureUndoBtn();
+    }
+
+    function deleteSelectedAnnotation() {
+      if (!selectedAnnotation) return;
+      const ann = selectedAnnotation;
+      measureGroup.remove(ann.group);
+      measureAnnotations = measureAnnotations.filter((a) => a !== ann);
+      measureLabels = measureLabels.filter((l) => l !== ann.label);
+      measureUndoStack.push([ann]);
+      setSelectedAnnotation(null);
+      showToast('已刪除所選標註（可按「復原」）');
+    }
+
+    function undoDeleteAnnotation() {
+      if (measureUndoStack.length === 0) return;
+      const restored = measureUndoStack.pop();
+      restored.forEach((ann) => {
+        measureGroup.add(ann.group);
+        measureAnnotations.push(ann);
+        measureLabels.push(ann.label);
+      });
+      updateMeasureUndoBtn();
+      showToast(`已復原 ${restored.length} 筆標註`);
+    }
+
+    function autoArrangeMeasureLabels() {
+      if (measureLabels.length === 0) {
+        showToast('目前沒有可對齊的標註');
+        return;
+      }
+      const box = new THREE.Box3().setFromObject(modelGroup);
+      const center = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
+      const size = box.isEmpty() ? new THREE.Vector3(100, 100, 100) : box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 60);
+
+      // 取得目前相機螢幕的右方向與上方向，讓標籤整齊排在模型左右外側
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(activeCamera.quaternion).normalize();
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(activeCamera.quaternion).normalize();
+
+      const items = measureLabels.map((sprite) => {
+        const anchor = sprite.userData.anchorPt || sprite.position.clone();
+        const rel = new THREE.Vector3().subVectors(anchor, center);
+        return {
+          sprite,
+          anchor,
+          rx: rel.dot(right),
+          ry: rel.dot(up)
+        };
+      });
+
+      // 依錨點位置分左右兩群
+      const leftGroup = items.filter((it) => it.rx < 0).sort((a, b) => b.ry - a.ry);
+      const rightGroup = items.filter((it) => it.rx >= 0).sort((a, b) => b.ry - a.ry);
+
+      const xOffset = maxDim * 0.68;
+      const rowGap = Math.max(maxDim * 0.14, 14);
+
+      const placeGroup = (list, sideSign) => {
+        const totalH = (list.length - 1) * rowGap;
+        list.forEach((it, idx) => {
+          const targetY = (totalH / 2) - idx * rowGap;
+          const targetPos = center.clone()
+            .addScaledVector(right, sideSign * xOffset)
+            .addScaledVector(up, targetY);
+          it.sprite.position.copy(targetPos);
+          const leader = it.sprite.userData.leaderLine;
+          if (leader) {
+            leader.geometry.setFromPoints([it.anchor, targetPos]);
+            leader.geometry.attributes.position.needsUpdate = true;
+          }
+        });
+      };
+
+      placeGroup(leftGroup, -1);
+      placeGroup(rightGroup, 1);
+      showToast(`已自動對齊 ${measureLabels.length} 筆標註`);
+    }
+
+    const movePivot = new THREE.Object3D();
     scene.add(movePivot);
     const lastPivotPos = new THREE.Vector3();
     const lastPivotQuat = new THREE.Quaternion();
 
     function updateMoveInputsDisplay() {
-      if (!moveInputX || !moveInputY || !moveInputZ) return;
-      if (selectedMoveMeshes.length === 0) {
-        moveInputX.value = 0; moveInputY.value = 0; moveInputZ.value = 0;
-        return;
-      }
       if (currentMoveMode === 'rotate') {
         const e = new THREE.Euler().setFromQuaternion(movePivot.quaternion);
         moveInputX.value = THREE.MathUtils.radToDeg(e.x).toFixed(1);
@@ -1447,344 +1860,70 @@
       syncMovePivot();
     }
 
-    function updateFreeDragCursor() {
-      const el = renderer.domElement;
-      el.classList.remove(
-        'cursor-free-drag',
-        'cursor-move-translate',
-        'cursor-move-rotate',
-        'cursor-move-both',
-        'cursor-gizmo-translate',
-        'cursor-gizmo-rotate'
-      );
-      if (!moveEnabled) return;
-      if (transformControl && transformControl.dragging) {
-        el.classList.add(transformControl.getMode() === 'rotate' ? 'cursor-gizmo-rotate' : 'cursor-gizmo-translate');
-        return;
-      }
-      if (rotateControl && rotateControl.dragging) {
-        el.classList.add('cursor-gizmo-rotate');
-        return;
-      }
-      if (transformControl && transformControl.axis && !(rotateControl && rotateControl.axis)) {
-        el.classList.add(transformControl.getMode() === 'rotate' ? 'cursor-gizmo-rotate' : 'cursor-gizmo-translate');
-        return;
-      }
-      if (rotateControl && rotateControl.axis && !(transformControl && transformControl.axis)) {
-        el.classList.add('cursor-gizmo-rotate');
-        return;
-      }
-      if (transformControl && transformControl.axis) {
-        el.classList.add(transformControl.getMode() === 'rotate' ? 'cursor-gizmo-rotate' : 'cursor-gizmo-translate');
-        return;
-      }
-      if (currentMoveMode === 'free') el.classList.add('cursor-free-drag');
-      else if (currentMoveMode === 'translate') el.classList.add('cursor-move-translate');
-      else if (currentMoveMode === 'rotate') el.classList.add('cursor-move-rotate');
-      else if (currentMoveMode === 'both') el.classList.add('cursor-move-both');
-    }
-
-    transformControl.addEventListener('axis-changed', updateFreeDragCursor);
-    rotateControl.addEventListener('axis-changed', updateFreeDragCursor);
-
-    function createHighlightPoint(point, radius = 3.0, color = 0x22D3EE, renderOrder = 999) {
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(radius, 16, 16),
-        new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 })
-      );
-      mesh.position.copy(point);
-      mesh.renderOrder = renderOrder;
-      return mesh;
-    }
-
-    function createHighlightEdgeTube(start, end, radius = 0.85, color = 0x22D3EE, renderOrder = 999) {
-      const dir = new THREE.Vector3().subVectors(end, start);
-      const len = dir.length();
-      if (len < 1e-4) return null;
-      const geo = new THREE.CylinderGeometry(radius, radius, len, 8);
-      const mat = new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 });
-      const tube = new THREE.Mesh(geo, mat);
-      const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
-      tube.position.copy(mid);
-      tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-      tube.renderOrder = renderOrder;
-      return tube;
-    }
-
-    // 3D 剖面框
-    const sectionPlaneGroup = new THREE.Group();
-    sectionPlaneGroup.visible = false;
-
-    function createSectionHatchTexture() {
-      const c = document.createElement('canvas');
-      c.width = 64;
-      c.height = 64;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = 'rgba(14, 165, 233, 0.08)';
-      ctx.fillRect(0, 0, 64, 64);
-      ctx.strokeStyle = 'rgba(2, 132, 199, 0.55)';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      for (let i = -64; i <= 128; i += 16) {
-        ctx.moveTo(i, 64);
-        ctx.lineTo(i + 64, 0);
-      }
-      ctx.stroke();
-      const tex = new THREE.CanvasTexture(c);
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(14, 14);
-      return tex;
-    }
-
-    const sectionPlaneMat = new THREE.MeshBasicMaterial({
-      map: createSectionHatchTexture(),
-      transparent: true,
-      opacity: 0.9,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    const sectionPlaneMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), sectionPlaneMat);
-    const sectionBorder = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)),
-      new THREE.LineBasicMaterial({ color: 0x0284C7, transparent: true, opacity: 0.9 })
-    );
-    sectionPlaneMesh.add(sectionBorder);
-    sectionPlaneGroup.add(sectionPlaneMesh);
-    scene.add(sectionPlaneGroup);
-
-    let isDraggingSection = false;
-    const sectionDragPlane = new THREE.Plane();
-    const sectionDragIntersect = new THREE.Vector3();
-
-    let isFreeDragging = false;
-    const freeDragPlane = new THREE.Plane();
-    const freeDragLastPt = new THREE.Vector3();
-    const freeDragCurPt = new THREE.Vector3();
-
-    function updateClipPlane() {
-      const box = new THREE.Box3().setFromObject(modelGroup);
-      const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
-      const maxDim = Math.max(size.x, size.y, size.z, 60) * 1.35;
-
-      const normal = new THREE.Vector3(
-        sectionAxis === 'x' ? -sectionFlip : 0,
-        sectionAxis === 'y' ? -sectionFlip : 0,
-        sectionAxis === 'z' ? -sectionFlip : 0
-      );
-      clipPlane.set(normal, sectionFlip * sectionOffsetMm);
-
-      sectionPlaneMesh.scale.set(maxDim, maxDim, 1);
-      if (sectionAxis === 'x') {
-        sectionPlaneGroup.position.set(sectionOffsetMm, center.y, center.z);
-        sectionPlaneGroup.rotation.set(0, Math.PI / 2, 0);
-      } else if (sectionAxis === 'y') {
-        sectionPlaneGroup.position.set(center.x, sectionOffsetMm, center.z);
-        sectionPlaneGroup.rotation.set(Math.PI / 2, 0, 0);
-      } else {
-        sectionPlaneGroup.position.set(center.x, center.y, sectionOffsetMm);
-        sectionPlaneGroup.rotation.set(0, 0, 0);
-      }
-      sectionPlaneGroup.visible = sectionEnabled;
-
-      if (sectionUnitLabel) sectionUnitLabel.textContent = measureUnit;
-      const displayVal = measureUnit === 'in' ? (sectionOffsetMm / 25.4).toFixed(2) : sectionOffsetMm.toFixed(1);
-      if (sectionInput && document.activeElement !== sectionInput) {
-        sectionInput.value = displayVal;
+    function clearExplodeLines() {
+      while (explodeLinesGroup.children.length > 0) {
+        const child = explodeLinesGroup.children[0];
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) child.material.dispose();
+        explodeLinesGroup.remove(child);
       }
     }
 
-    function buildCoplanarFaceHighlight(hit, color = 0x14B8A6, opacity = 0.35) {
-      const mesh = hit.object;
-      const geo = mesh.geometry;
-      const posAttr = geo?.attributes?.position;
-      if (!posAttr || !hit.face) return null;
+    function updateExplodeLines() {
+      clearExplodeLines();
+      if (!showExplodeLines) return;
+      const pct = parseFloat(explodeSlider?.value) || 0;
+      if (pct <= 0.1) return;
 
-      const hitNormal = getWorldFaceNormal(hit);
-      const hitPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(hitNormal, hit.point);
-      const indexAttr = geo.index;
-      const triCount = indexAttr ? indexAttr.count / 3 : posAttr.count / 3;
+      // 依模型整體尺寸自適應計算虛線間距與端點大小
+      const asmBox = new THREE.Box3().setFromObject(modelGroup);
+      const asmSize = asmBox.isEmpty() ? new THREE.Vector3(100, 100, 100) : asmBox.getSize(new THREE.Vector3());
+      const maxDim = Math.max(asmSize.x, asmSize.y, asmSize.z, 40);
+      const dashLen = maxDim * 0.022;
+      const gapLen = maxDim * 0.018;
+      const dotRadius = maxDim * 0.0022;
 
-      const positions = [];
-      const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-      const ab = new THREE.Vector3(), ac = new THREE.Vector3(), triN = new THREE.Vector3();
+      getModelMeshes().forEach((m) => {
+        if (!m.visible || !m.userData.basePos || !m.userData.explodeDir) return;
+        const delta = new THREE.Vector3().subVectors(m.position, m.userData.basePos);
+        if (delta.length() < 1e-2) return;
 
-      for (let i = 0; i < triCount; i++) {
-        const i0 = indexAttr ? indexAttr.getX(i * 3) : i * 3;
-        const i1 = indexAttr ? indexAttr.getX(i * 3 + 1) : i * 3 + 1;
-        const i2 = indexAttr ? indexAttr.getX(i * 3 + 2) : i * 3 + 2;
-        a.fromBufferAttribute(posAttr, i0).applyMatrix4(mesh.matrixWorld);
-        b.fromBufferAttribute(posAttr, i1).applyMatrix4(mesh.matrixWorld);
-        c.fromBufferAttribute(posAttr, i2).applyMatrix4(mesh.matrixWorld);
+        // 計算零件目前與原始狀態的幾何中心
+        const curBox = new THREE.Box3().setFromObject(m);
+        if (curBox.isEmpty()) return;
+        const curCenter = curBox.getCenter(new THREE.Vector3());
+        const baseCenter = curCenter.clone().sub(delta);
 
-        ab.subVectors(b, a);
-        ac.subVectors(c, a);
-        triN.crossVectors(ab, ac).normalize();
+        const lineGeo = new THREE.BufferGeometry().setFromPoints([baseCenter, curCenter]);
+        const lineMat = new THREE.LineDashedMaterial({
+          color: 0x0F766E,
+          dashSize: dashLen,
+          gapSize: gapLen,
+          transparent: true,
+          opacity: 0.45,
+          depthTest: true
+        });
+        const line = new THREE.Line(lineGeo, lineMat);
+        line.computeLineDistances();
+        line.renderOrder = 900;
+        explodeLinesGroup.add(line);
 
-        if (triN.dot(hitNormal) > 0.995 &&
-            Math.abs(hitPlane.distanceToPoint(a)) < 0.05 &&
-            Math.abs(hitPlane.distanceToPoint(b)) < 0.05 &&
-            Math.abs(hitPlane.distanceToPoint(c)) < 0.05) {
-          positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-        }
-      }
+        // 起點與終點極細小圓點，避免密集處疊成一大團
+        const dotMat = new THREE.MeshBasicMaterial({
+          color: 0x0F766E,
+          transparent: true,
+          opacity: 0.55,
+          depthTest: true
+        });
+        const startDot = new THREE.Mesh(new THREE.SphereGeometry(dotRadius, 10, 10), dotMat);
+        startDot.position.copy(baseCenter);
+        startDot.renderOrder = 901;
+        explodeLinesGroup.add(startDot);
 
-      if (positions.length === 0) return null;
-      const hGeo = new THREE.BufferGeometry();
-      hGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      const hMat = new THREE.MeshBasicMaterial({
-        color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false,
-        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
-      });
-      const hMesh = new THREE.Mesh(hGeo, hMat);
-      hMesh.renderOrder = 996;
-      return hMesh;
-    }
-
-    function makeMeasureLabelSprite(text) {
-      const prefix = '距離:';
-      const valText = text.startsWith('Ø') ? text : text;
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      canvas.width = 320;
-      canvas.height = 68;
-
-      const x = 6, y = 6, h = 50;
-      const leftW = 110, rightW = 196;
-      const totalW = leftW + rightW;
-
-      // 右下硬陰影
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(x + 4, y + 4, totalW, h);
-
-      // 左側紅底（「距離:」）
-      ctx.fillStyle = '#FF0000';
-      ctx.fillRect(x, y, leftW, h);
-
-      // 右側白底（數值）
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(x + leftW, y, rightW, h);
-
-      // 外框與分隔線
-      ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(x, y, totalW, h);
-      ctx.beginPath();
-      ctx.moveTo(x + leftW, y);
-      ctx.lineTo(x + leftW, y + h);
-      ctx.stroke();
-
-      // 左側白色文字
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = '600 26px "Noto Sans TC", Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text.startsWith('Ø') ? '孔徑:' : prefix, x + leftW / 2, y + h / 2 + 1);
-
-      // 右側黑色數值
-      ctx.fillStyle = '#000000';
-      ctx.font = '600 26px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(valText, x + leftW + rightW / 2, y + h / 2 + 1);
-
-      const tex = new THREE.CanvasTexture(canvas);
-      const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true });
-      const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(38, 8.2, 1);
-      sprite.renderOrder = 1001;
-      return sprite;
-    }
-
-    function addMeasureCallout(midPt, text, offsetVec = new THREE.Vector3(24, -18, 12)) {
-      const dot = new THREE.Mesh(
-        new THREE.SphereGeometry(0.85, 14, 14),
-        new THREE.MeshBasicMaterial({ color: 0x000000, depthTest: false })
-      );
-      dot.position.copy(midPt);
-      dot.renderOrder = 1000;
-      measureGroup.add(dot);
-
-      const labelPos = midPt.clone().add(offsetVec);
-      const leaderLine = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints([midPt, labelPos]),
-        new THREE.LineBasicMaterial({ color: 0x000000, depthTest: false })
-      );
-      leaderLine.renderOrder = 999;
-      measureGroup.add(leaderLine);
-
-      const label = makeMeasureLabelSprite(text);
-      label.position.copy(labelPos);
-      label.userData.isMeasureLabel = true;
-      label.userData.anchorPt = midPt.clone();
-      label.userData.leaderLine = leaderLine;
-      measureGroup.add(label);
-      measureLabels.push(label);
-    }
-
-    function getSnappedPoint(hit) {
-      const mesh = hit.object;
-      const posAttr = mesh.geometry?.attributes?.position;
-      if (!posAttr || !hit.face) return null;
-      const indices = [hit.face.a, hit.face.b, hit.face.c];
-      let bestPt = null;
-      let bestDist = Infinity;
-      const tmp = new THREE.Vector3();
-      for (const idx of indices) {
-        tmp.fromBufferAttribute(posAttr, idx).applyMatrix4(mesh.matrixWorld);
-        const d = tmp.distanceTo(hit.point);
-        if (d < bestDist) {
-          bestDist = d;
-          bestPt = tmp.clone();
-        }
-      }
-      return bestPt ? { point: bestPt, type: 'vertex' } : null;
-    }
-
-    // 顯示模式樣式：帶邊塗彩 / 塗彩 / 移除隱藏線
-    function applyStyleToMesh(mesh) {
-      if (!mesh || !mesh.material) return;
-      const isHLR = displayMode === 'wireframe';
-      const showEdges = displayMode === 'shadedEdges' || isHLR;
-
-      mesh.material.wireframe = false;
-      mesh.material.colorWrite = true;
-      mesh.material.depthWrite = !(mesh.material.transparent && mesh.material.opacity < 0.99);
-      mesh.material.polygonOffset = isHLR;
-      mesh.material.polygonOffsetFactor = isHLR ? 1 : 0;
-      mesh.material.polygonOffsetUnits = isHLR ? 1 : 0;
-
-      if (isHLR) {
-        mesh.material.color.setHex(0xF4F4F4);
-        if (mesh.material.emissive) {
-          mesh.material.emissive.setHex(0xF4F4F4);
-          mesh.material.emissiveIntensity = 1.0;
-        }
-      } else {
-        mesh.material.color.setHex(
-          colorMode === 'mono' ? selectedMonoColor : (mesh.userData.multiColor ?? 0x94A3B8)
-        );
-        if (mesh.material.emissive) {
-          mesh.material.emissive.setHex(0x000000);
-          mesh.material.emissiveIntensity = 0;
-        }
-      }
-      mesh.material.clippingPlanes = sectionEnabled ? [clipPlane] : [];
-      mesh.material.needsUpdate = true;
-
-      if (mesh.userData.edgeLine) {
-        mesh.userData.edgeLine.visible = showEdges;
-        mesh.userData.edgeLine.material.opacity = isHLR ? 0.95 : 0.72;
-        mesh.userData.edgeLine.material.color.setHex(0x1E293B);
-        mesh.userData.edgeLine.material.clippingPlanes = sectionEnabled ? [clipPlane] : [];
-        mesh.userData.edgeLine.material.needsUpdate = true;
-      }
-    }
-
-    function applyStyleAll() {
-      modelGroup.traverse((obj) => {
-        if (obj.isMesh) applyStyleToMesh(obj);
+        const endDot = new THREE.Mesh(new THREE.SphereGeometry(dotRadius, 10, 10), dotMat);
+        endDot.position.copy(curCenter);
+        endDot.renderOrder = 901;
+        explodeLinesGroup.add(endDot);
       });
     }
 
@@ -2300,6 +2439,7 @@
       clearMoveSelection();
       clearMeasure();
       clearRefPlaneSelection();
+      clearExplodeLines();
       applyStyleAll();
       rebuildPartsList();
       renderTabs();
@@ -2550,11 +2690,18 @@
     }
 
     function clearMeasure() {
+      if (measureAnnotations.length > 0) {
+        measureUndoStack.push([...measureAnnotations]);
+      }
       measurePoints = []; measureFaces = []; measureLines = []; measureHoles = [];
       measureLabels = [];
+      measureAnnotations = [];
+      currentAnnotationGroup = null;
       draggingMeasureLabel = null;
+      setSelectedAnnotation(null);
       while (measureGroup.children.length > 0) measureGroup.remove(measureGroup.children[0]);
       updateMeasureResultText();
+      updateMeasureUndoBtn();
     }
 
     function addMeasureMarker(pos, color = 0x0F766E) {
@@ -2573,259 +2720,97 @@
         const act = b.dataset.mmode === mode;
         b.className = `mmode-btn px-3 py-1.5 text-sm font-medium rounded-lg transition flex items-center justify-center ${act ? 'bg-white text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
       });
-      clearMeasure();
-    }
-
-    function setMeasureUnit(unit) {
-      measureUnit = unit;
-      const isMm = unit === 'mm';
-      btnUnitMm.className = `px-2 py-1 text-xs font-semibold rounded-md transition ${isMm ? 'bg-white text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
-      btnUnitIn.className = `px-2 py-1 text-xs font-semibold rounded-md transition ${!isMm ? 'bg-white text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
-      if (btnMoveUnitMm) btnMoveUnitMm.className = `px-2 py-1 text-xs font-semibold rounded-md transition ${isMm ? 'bg-white text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
-      if (btnMoveUnitIn) btnMoveUnitIn.className = `px-2 py-1 text-xs font-semibold rounded-md transition ${!isMm ? 'bg-white text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
-      updateClipPlane();
-      updateMeasureResultText();
-      updateMoveInputsDisplay();
+      if (keepAnnotations) {
+        measurePoints = []; measureFaces = []; measureLines = []; measureHoles = [];
+        updateMeasureResultText();
+      } else {
+        clearMeasure();
+      }
     }
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    let pointerDownPos = { x: 0, y: 0 };
-
-    renderer.domElement.addEventListener('pointermove', (e) => {
-      if (viewSelectorEnabled) {
-        const rect = renderer.domElement.getBoundingClientRect();
-        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-        raycaster.setFromCamera(pointer, activeCamera);
-        const vsHits = raycaster.intersectObjects(vsFaceMeshes, false);
-        if (vsHoveredMesh && (!vsHits.length || vsHits[0].object !== vsHoveredMesh)) {
-          vsHoveredMesh.material.color.setHex(0x94A3B8);
-          vsHoveredMesh.material.opacity = 0.14;
-          vsHoveredMesh = null;
-        }
-        if (vsHits.length > 0) {
-          const hitMesh = vsHits[0].object;
-          if (vsHoveredMesh !== hitMesh) {
-            vsHoveredMesh = hitMesh;
-            vsHoveredMesh.material.color.setHex(0x0D9488);
-            vsHoveredMesh.material.opacity = 0.36;
-          }
-          if (vsLabelEl) {
-            vsLabelEl.textContent = hitMesh.userData.viewLabel || '';
-            vsLabelEl.classList.remove('hidden');
-          }
-        } else if (vsLabelEl) {
-          vsLabelEl.classList.add('hidden');
-        }
-        return;
-      }
-      if (moveEnabled) updateFreeDragCursor();
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, activeCamera);
-      const hits = raycaster.intersectObjects(getModelMeshes(), false);
-
-      if (!partsPanel.classList.contains('hidden')) {
-        setHighlight(hits.length > 0 ? hits[0].object : null);
-      }
-
-      if (measureEnabled && hits.length > 0) {
-        clearHoverPreview();
-        snapIndicator.visible = false;
-        if (measureMode === 'p2p') {
-          const snapped = getSnappedPoint(hits[0]);
-          if (snapped) hoverPreviewGroup.add(createHighlightPoint(snapped.point, 1.05, 0x22D3EE, 999));
-        } else if (measureMode === 'l2l') {
-          const edge = getNearestEdge(hits[0]);
-          if (edge) {
-            const tube = createHighlightEdgeTube(edge.start, edge.end, 0.42, 0x22D3EE, 998);
-            if (tube) hoverPreviewGroup.add(tube);
-          }
-        } else if (measureMode === 'f2f') {
-          const fMesh = buildCoplanarFaceHighlight(hits[0], 0x22D3EE, 0.55);
-          if (fMesh) hoverPreviewGroup.add(fMesh);
-        } else if (measureMode === 'hole') {
-          const hole = detectHoleFromHit(hits[0]);
-          if (hole) {
-            const ring = new THREE.Mesh(
-              new THREE.RingGeometry(Math.max(hole.radius - 0.45, 0.2), hole.radius + 0.45, 36),
-              new THREE.MeshBasicMaterial({ color: 0x0D9488, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.9 })
-            );
-            ring.position.copy(hole.center);
-            ring.lookAt(hole.center.clone().add(hole.axis));
-            ring.renderOrder = 999;
-            hoverPreviewGroup.add(ring);
-            const cDot = new THREE.Mesh(
-              new THREE.SphereGeometry(0.95, 12, 12),
-              new THREE.MeshBasicMaterial({ color: 0x0D9488, depthTest: false })
-            );
-            cDot.position.copy(hole.center);
-            cDot.renderOrder = 1000;
-            hoverPreviewGroup.add(cDot);
-          }
-        }
-      } else {
-        snapIndicator.visible = false;
-        clearHoverPreview();
-      }
-    });
+    const pointerDownPos = { x: 0, y: 0 };
 
     renderer.domElement.addEventListener('pointerdown', (e) => {
       pointerDownPos.x = e.clientX;
       pointerDownPos.y = e.clientY;
 
+      // 優先偵測是否按住「量測標註標籤」以進行任意拖曳移動
       if (measureLabels.length > 0) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointer, activeCamera);
-        const lHits = raycaster.intersectObjects(measureLabels, false);
-        if (lHits.length > 0) {
-          draggingMeasureLabel = lHits[0].object;
-          controls.enabled = false;
+        const labelHits = raycaster.intersectObjects(measureLabels, false);
+        if (labelHits.length > 0) {
+          draggingMeasureLabel = labelHits[0].object;
           const camDir = new THREE.Vector3();
           activeCamera.getWorldDirection(camDir);
           measureDragPlane.setFromNormalAndCoplanarPoint(camDir, draggingMeasureLabel.position);
+          controls.enabled = false;
           e.stopPropagation();
           return;
-        }
-      }
-
-      if (moveEnabled && currentMoveMode === 'free' && selectedMoveMeshes.length > 0) {
-        const rect = renderer.domElement.getBoundingClientRect();
-        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-        raycaster.setFromCamera(pointer, activeCamera);
-        const fHits = raycaster.intersectObjects(selectedMoveMeshes, false);
-        if (fHits.length > 0) {
-          isFreeDragging = true;
-          controls.enabled = false;
-          const camDir = new THREE.Vector3();
-          activeCamera.getWorldDirection(camDir);
-          freeDragPlane.setFromNormalAndCoplanarPoint(camDir, fHits[0].point);
-          freeDragLastPt.copy(fHits[0].point);
-          e.stopPropagation();
-          return;
-        }
-      }
-
-      if (sectionEnabled && !measureEnabled && !moveEnabled) {
-        const rect = renderer.domElement.getBoundingClientRect();
-        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-        raycaster.setFromCamera(pointer, activeCamera);
-        const sHits = raycaster.intersectObject(sectionPlaneMesh, false);
-        if (sHits.length > 0) {
-          isDraggingSection = true;
-          controls.enabled = false;
-          const camDir = new THREE.Vector3();
-          activeCamera.getWorldDirection(camDir);
-          sectionDragPlane.setFromNormalAndCoplanarPoint(camDir, sHits[0].point);
-          e.stopPropagation();
         }
       }
     });
 
     renderer.domElement.addEventListener('pointermove', (e) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
       if (draggingMeasureLabel) {
-        const rect = renderer.domElement.getBoundingClientRect();
-        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointer, activeCamera);
         if (raycaster.ray.intersectPlane(measureDragPlane, measureDragHit)) {
           draggingMeasureLabel.position.copy(measureDragHit);
-          const line = draggingMeasureLabel.userData.leaderLine;
+          const leader = draggingMeasureLabel.userData.leaderLine;
           const anchor = draggingMeasureLabel.userData.anchorPt;
-          if (line && anchor) {
-            line.geometry.setFromPoints([anchor, draggingMeasureLabel.position]);
-            line.geometry.attributes.position.needsUpdate = true;
+          if (leader && anchor) {
+            leader.geometry.setFromPoints([anchor, measureDragHit]);
+            leader.geometry.attributes.position.needsUpdate = true;
           }
         }
         return;
       }
 
-      if (isFreeDragging) {
-        const rect = renderer.domElement.getBoundingClientRect();
-        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      // 量測模式下提供「點對點 / 線對線」即時吸附預覽，大幅提升選取精準度
+      if (measureEnabled && (measureMode === 'p2p' || measureMode === 'l2l')) {
+        clearHoverPreview();
+        snapIndicator.visible = false;
         raycaster.setFromCamera(pointer, activeCamera);
-        if (raycaster.ray.intersectPlane(freeDragPlane, freeDragCurPt)) {
-          const delta = new THREE.Vector3().subVectors(freeDragCurPt, freeDragLastPt);
-          selectedMoveMeshes.forEach((m) => m.position.add(delta));
-          movePivot.position.add(delta);
-          freeDragLastPt.copy(freeDragCurPt);
-          updateMoveInputsDisplay();
+        const hits = raycaster.intersectObjects(getModelMeshes(), false);
+        if (hits.length > 0) {
+          if (measureMode === 'p2p') {
+            const snapped = getSnappedPoint(hits[0]);
+            if (snapped) {
+              snapIndicator.position.copy(snapped.point);
+              snapIndicator.visible = true;
+            }
+          } else if (measureMode === 'l2l') {
+            const edge = getNearestEdge(hits[0]);
+            if (edge) {
+              const tube = createHighlightEdgeTube(edge.start, edge.end, 0.55, 0x22D3EE, 997);
+              if (tube) hoverPreviewGroup.add(tube);
+            }
+          }
         }
-        return;
-      }
-
-      if (isDraggingSection) {
-        const rect = renderer.domElement.getBoundingClientRect();
-        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-        raycaster.setFromCamera(pointer, activeCamera);
-        if (raycaster.ray.intersectPlane(sectionDragPlane, sectionDragIntersect)) {
-          sectionOffsetMm = sectionAxis === 'x' ? sectionDragIntersect.x : sectionAxis === 'y' ? sectionDragIntersect.y : sectionDragIntersect.z;
-          updateClipPlane();
-        }
+      } else if (snapIndicator.visible || hoverPreviewGroup.children.length > 0) {
+        snapIndicator.visible = false;
+        clearHoverPreview();
       }
     });
 
-    function setViewSelectorEnabled(enabled) {
-      viewSelectorEnabled = enabled;
-      viewSelectorGroup.visible = enabled;
-      if (vsLabelEl) vsLabelEl.classList.add('hidden');
-      if (btnViewSelector) {
-        btnViewSelector.classList.toggle('bg-cadAccentSoft', enabled);
-        btnViewSelector.classList.toggle('border-cadAccent', enabled);
-      }
-      if (enabled) {
-        const box = new THREE.Box3().setFromObject(modelGroup);
-        if (!box.isEmpty()) {
-          const center = box.getCenter(new THREE.Vector3());
-          const size = box.getSize(new THREE.Vector3());
-          const radius = Math.max(size.x, size.y, size.z, 60) * 0.85;
-          viewSelectorGroup.position.copy(center);
-          viewSelectorGroup.scale.setScalar(radius);
-        }
-      }
-    }
-
     renderer.domElement.addEventListener('pointerup', (e) => {
       if (draggingMeasureLabel) {
+        const dragDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        const clickedLabel = draggingMeasureLabel;
         draggingMeasureLabel = null;
         controls.enabled = true;
-        return;
-      }
-      if (isFreeDragging) {
-        isFreeDragging = false;
-        controls.enabled = true;
-        return;
-      }
-      if (isDraggingSection) {
-        isDraggingSection = false;
-        controls.enabled = true;
-        return;
-      }
-
-      if (viewSelectorEnabled) {
-        const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-        if (moveDist <= 10) {
-          const rect = renderer.domElement.getBoundingClientRect();
-          pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-          pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-          raycaster.setFromCamera(pointer, activeCamera);
-          const vsHits = raycaster.intersectObjects(vsFaceMeshes, false);
-          if (vsHits.length > 0) {
-            const dir = vsHits[0].object.userData.viewDir;
-            const dist = activeCamera.position.distanceTo(controls.target);
-            animateCameraToDir(dir, dist);
-            setViewSelectorEnabled(false);
-          } else {
-            setViewSelectorEnabled(false);
-          }
+        // 短按（非拖曳）則切換選取該筆標註，方便單獨刪除
+        if (dragDist <= 6 && clickedLabel.userData.annotation) {
+          const ann = clickedLabel.userData.annotation;
+          setSelectedAnnotation(selectedAnnotation === ann ? null : ann);
         }
         return;
       }
@@ -2839,6 +2824,29 @@
           pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(pointer, activeCamera);
           const hits = raycaster.intersectObjects(getModelMeshes(), false);
+
+          // 爆炸狀態下：點擊已炸開的零件，讓該零件單獨平滑滑回原組裝位置
+          const explodePct = parseFloat(explodeSlider?.value) || 0;
+          if (explodePct > 0.5 && hits.length > 0 && hits[0].object.userData.basePos) {
+            const targetMesh = hits[0].object;
+            const basePos = targetMesh.userData.basePos;
+            if (targetMesh.position.distanceTo(basePos) > 0.1) {
+              const startPos = targetMesh.position.clone();
+              const duration = 550;
+              const startTime = performance.now();
+              const step = (now) => {
+                const t = Math.min(1, (now - startTime) / duration);
+                const ease = 1 - Math.pow(1 - t, 3);
+                targetMesh.position.lerpVectors(startPos, basePos, ease);
+                updateExplodeLines();
+                if (t < 1) requestAnimationFrame(step);
+              };
+              requestAnimationFrame(step);
+              showToast(`已復原：${targetMesh.name || '零件'}`);
+              return;
+            }
+          }
+
           clearRefPlaneSelection();
           if (hits.length > 0 && hits[0].face) {
             const hitNormal = getWorldFaceNormal(hits[0]);
@@ -2863,10 +2871,7 @@
       raycaster.setFromCamera(pointer, activeCamera);
       const hits = raycaster.intersectObjects(getModelMeshes(), false);
       if (hits.length === 0) {
-        if (measureEnabled && (measurePoints.length > 0 || measureFaces.length > 0 || measureLines.length > 0 || measureHoles.length > 0)) {
-          clearMeasure();
-          showToast('已清除量測結果');
-        } else if (moveEnabled && selectedMoveMeshes.length > 0) {
+        if (moveEnabled && selectedMoveMeshes.length > 0) {
           clearMoveSelection();
         }
         return;
@@ -2883,7 +2888,10 @@
 
       if (measureEnabled) {
         if (measureMode === 'f2f') {
-          if (measureFaces.length >= 2) clearMeasure();
+          if (measureFaces.length >= 2) {
+            if (keepAnnotations) measureFaces = [];
+            else clearMeasure();
+          }
           const pt = hits[0].point.clone();
           const normal = getWorldFaceNormal(hits[0]);
           measureFaces.push({ point: pt, normal });
@@ -2922,7 +2930,10 @@
         }
 
         if (measureMode === 'l2l') {
-          if (measureLines.length >= 2) clearMeasure();
+          if (measureLines.length >= 2) {
+            if (keepAnnotations) measureLines = [];
+            else clearMeasure();
+          }
           const edge = getNearestEdge(hits[0]);
           if (!edge) return;
           measureLines.push(edge);
@@ -2943,7 +2954,10 @@
         }
 
         if (measureMode === 'hole') {
-          if (measureHoles.length >= 2) clearMeasure();
+          if (measureHoles.length >= 2) {
+            if (keepAnnotations) measureHoles = [];
+            else clearMeasure();
+          }
           const hole = detectHoleFromHit(hits[0]);
           if (!hole) { showToast('未偵測到圓柱面，請點擊圓孔或圓柱側面'); return; }
           measureHoles.push(hole);
@@ -2973,7 +2987,10 @@
         const snapped = getSnappedPoint(hits[0]);
         if (!snapped) { showToast('請點擊零件的端點（頂點）'); return; }
         const pt = snapped.point;
-        if (measurePoints.length >= 2) clearMeasure();
+        if (measurePoints.length >= 2) {
+          if (keepAnnotations) measurePoints = [];
+          else clearMeasure();
+        }
         measurePoints.push(pt);
         measureGroup.add(createHighlightPoint(pt, 0.95, 0xFF0000, 999));
 
@@ -2985,7 +3002,14 @@
           addMeasureCallout(mid, formatDist(prev.distanceTo(pt)));
         }
         updateMeasureResultText();
+        return;
       }
+    });
+    btnMeasureAuto?.addEventListener('click', autoArrangeMeasureLabels);
+    btnMeasureUndo?.addEventListener('click', undoDeleteAnnotation);
+    btnMeasureClear.addEventListener('click', () => {
+      if (selectedAnnotation) deleteSelectedAnnotation();
+      else clearMeasure();
     });
 
     async function loadCadFile(file) {
@@ -3091,63 +3115,290 @@
     btnSectionZero?.addEventListener('click', () => { sectionOffsetMm = 0; updateClipPlane(); });
     btnSectionFlip?.addEventListener('click', () => { sectionFlip *= -1; updateClipPlane(); });
 
+    let explodeAnimId = null;
+    function animateExplodeTo(targetPct, duration = 650) {
+      if (explodeAnimId) cancelAnimationFrame(explodeAnimId);
+      const startPct = parseFloat(explodeSlider.value) || 0;
+      if (Math.abs(targetPct - startPct) < 0.01) {
+        explodeSlider.value = targetPct;
+        explodeVal.textContent = `${Math.round(targetPct)}%`;
+        applyExplodeAtPercent(targetPct);
+        return;
+      }
+
+      // 依序逐件爆炸 / 收合：展開時由外到內（外觀件先炸出），收合時由內到外（內部零件先裝回）
+      const isExpanding = targetPct > startPct;
+      const items = getModelMeshes()
+        .filter((m) => m.userData.basePos && m.userData.explodeDir && (m.userData.explodeScale ?? 0) > 0.1)
+        .map((m) => ({
+          mesh: m,
+          startPos: m.position.clone(),
+          endPos: m.userData.basePos.clone().addScaledVector(m.userData.explodeDir, (targetPct / 100) * (m.userData.explodeScale ?? 80)),
+          scale: m.userData.explodeScale ?? 80
+        }));
+
+      if (items.length === 0) {
+        explodeSlider.value = targetPct;
+        explodeVal.textContent = `${Math.round(targetPct)}%`;
+        applyExplodeAtPercent(targetPct);
+        return;
+      }
+
+      // 展開：explodeScale 越大（越外側外觀件）越先炸出
+      // 收合：explodeScale 越小（越內層零件）越先裝回
+      items.sort((a, b) => isExpanding ? b.scale - a.scale : a.scale - b.scale);
+
+      const speedMult = parseFloat(explodeSpeedSelect?.value) || 1;
+      const basePartDuration = items.length > 12 ? 300 : 480;
+      const baseStagger = items.length > 12 ? 100 : 220;
+      const perPartDuration = basePartDuration / speedMult;
+      const stagger = baseStagger / speedMult;
+      const totalDuration = (items.length - 1) * stagger + perPartDuration;
+      const startTime = performance.now();
+
+      const step = (now) => {
+        const elapsed = now - startTime;
+        items.forEach((item, idx) => {
+          const localStart = idx * stagger;
+          if (elapsed <= localStart) return;
+          const t = Math.min(1, (elapsed - localStart) / perPartDuration);
+          const ease = 1 - Math.pow(1 - t, 3); // easeOutCubic 柔和減速
+          item.mesh.position.lerpVectors(item.startPos, item.endPos, ease);
+        });
+
+        const overallProgress = Math.min(1, elapsed / totalDuration);
+        const curPct = startPct + (targetPct - startPct) * overallProgress;
+        explodeSlider.value = curPct;
+        explodeVal.textContent = `${Math.round(curPct)}%`;
+        updateExplodeLines();
+        fitCameraToModel();
+
+        if (elapsed < totalDuration) {
+          explodeAnimId = requestAnimationFrame(step);
+        } else {
+          explodeAnimId = null;
+          items.forEach((item) => item.mesh.position.copy(item.endPos));
+          explodeSlider.value = targetPct;
+          explodeVal.textContent = `${Math.round(targetPct)}%`;
+          updateExplodeLines();
+          fitCameraToModel();
+        }
+      };
+      explodeAnimId = requestAnimationFrame(step);
+    }
+
     btnExplode.addEventListener('click', () => {
-      const open = explodeBar.classList.contains('hidden');
-      explodeBar.classList.toggle('hidden', !open);
-      explodeBar.classList.toggle('flex', open);
-      btnExplode.classList.toggle('bg-cadAccentSoft', open);
-      btnExplode.classList.toggle('text-cadAccent', open);
+      const opening = explodeBar.classList.contains('hidden');
+      if (opening) {
+        explodeBar.classList.remove('hidden');
+        explodeBar.classList.add('flex');
+        btnExplode.classList.add('bg-cadAccentSoft', 'text-cadAccent');
+        computeSmartExplodeVectors();
+        animateExplodeTo(100, 750);
+      } else {
+        explodeBar.classList.add('hidden');
+        explodeBar.classList.remove('flex');
+        btnExplode.classList.remove('bg-cadAccentSoft', 'text-cadAccent');
+        if ((parseFloat(explodeSlider.value) || 0) > 0) {
+          animateExplodeTo(0, 600);
+        } else {
+          clearExplodeLines();
+        }
+      }
     });
+
+    // 工程級智慧爆炸向量計算：以最大基準零件為中心，嚴格沿 X / Y / Z 純軸向分層整齊展開
+    function computeSmartExplodeVectors() {
+      const meshes = getModelMeshes();
+      if (meshes.length === 0) return;
+
+      const asmBox = new THREE.Box3();
+      const items = meshes.map((m) => {
+        if (!m.userData.basePos) m.userData.basePos = m.position.clone();
+        const b = new THREE.Box3().setFromObject(m);
+        asmBox.expandByObject(m);
+        const s = b.getSize(new THREE.Vector3());
+        return {
+          mesh: m,
+          center: b.getCenter(new THREE.Vector3()),
+          size: s,
+          vol: s.x * s.y * s.z
+        };
+      });
+
+      const asmCenter = asmBox.getCenter(new THREE.Vector3());
+      const asmSize = asmBox.getSize(new THREE.Vector3());
+      const maxDim = Math.max(asmSize.x, asmSize.y, asmSize.z, 40);
+
+      // 1. 找出體積最大的主體零件（如底座/主機殼）作為固定基準，不跟著飛走
+      let anchorItem = items[0];
+      items.forEach((it) => {
+        if (it.vol > anchorItem.vol) anchorItem = it;
+      });
+      const baseRef = anchorItem.center.clone().lerp(asmCenter, 0.35);
+
+      // 2. 將其餘零件歸類至嚴格的純正/負主軸 (+X, -X, +Y, -Y, +Z, -Z)，不加任何斜向偏移
+      const buckets = { '+x': [], '-x': [], '+y': [], '-y': [], '+z': [], '-z': [] };
+      const dirMap = {
+        '+x': new THREE.Vector3(1, 0, 0), '-x': new THREE.Vector3(-1, 0, 0),
+        '+y': new THREE.Vector3(0, 1, 0), '-y': new THREE.Vector3(0, -1, 0),
+        '+z': new THREE.Vector3(0, 0, 1), '-z': new THREE.Vector3(0, 0, -1)
+      };
+
+      items.forEach((it) => {
+        if (it === anchorItem) {
+          it.mesh.userData.explodeDir = new THREE.Vector3(0, 0, 0);
+          it.mesh.userData.explodeScale = 0;
+          return;
+        }
+        const off = new THREE.Vector3().subVectors(it.center, baseRef);
+        const nx = Math.abs(off.x) / Math.max(asmSize.x, 1);
+        const ny = Math.abs(off.y) / Math.max(asmSize.y, 1);
+        const nz = Math.abs(off.z) / Math.max(asmSize.z, 1);
+
+        let key = '+y';
+        if (nx >= ny && nx >= nz) key = off.x >= 0 ? '+x' : '-x';
+        else if (ny >= nx && ny >= nz) key = off.y >= 0 ? '+y' : '-y';
+        else key = off.z >= 0 ? '+z' : '-z';
+
+        it.axisCoord = Math.max(Math.abs(off.x), Math.abs(off.y), Math.abs(off.z));
+        it.mesh.userData.explodeDir = dirMap[key].clone();
+        buckets[key].push(it);
+      });
+
+      // 3. 每個軸向內依「沿軸位置由內到外」分層排序，讓同一排零件整齊劃一、參考線完全平行
+      Object.values(buckets).forEach((list) => {
+        if (list.length === 0) return;
+        list.sort((a, b) => a.axisCoord - b.axisCoord);
+        const minC = list[0].axisCoord;
+        const maxC = list[list.length - 1].axisCoord;
+        const span = Math.max(maxC - minC, 1);
+
+        list.forEach((it, idx) => {
+          const normPos = list.length === 1 ? 0.5 : (it.axisCoord - minC) / span;
+          // 結合體積因子：越小的零件（螺絲/按鈕/墊圈）推得比大面板更外側，層次最清楚
+          const smallBonus = it.vol < anchorItem.vol * 0.08 ? 0.25 : 0;
+          const layerFactor = 0.55 + normPos * 0.75 + smallBonus + (idx * 0.04);
+          it.mesh.userData.explodeScale = maxDim * 0.62 * layerFactor;
+        });
+      });
+    }
+
+    function applyExplodeAtPercent(pct) {
+      const ratio = pct / 100;
+      getModelMeshes().forEach((m) => {
+        if (!m.userData.basePos || !m.userData.explodeDir) return;
+        const scale = m.userData.explodeScale ?? 80;
+        m.position.copy(m.userData.basePos).addScaledVector(m.userData.explodeDir, ratio * scale);
+      });
+      updateExplodeLines();
+    }
+
     explodeSlider.addEventListener('input', () => {
       const pct = parseFloat(explodeSlider.value);
-      explodeVal.textContent = `${pct}%`;
-      const dist = pct * 0.8;
-      getModelMeshes().forEach((m) => {
-        if (m.userData.basePos && m.userData.explodeDir) {
-          m.position.copy(m.userData.basePos).addScaledVector(m.userData.explodeDir, dist);
-        }
-      });
+      explodeVal.textContent = `${Math.round(pct)}%`;
+      if (getModelMeshes().some((m) => m.userData.explodeScale === undefined)) {
+        computeSmartExplodeVectors();
+      }
+      applyExplodeAtPercent(pct);
+    });
+    btnExplodeLines?.addEventListener('click', () => {
+      showExplodeLines = !showExplodeLines;
+      btnExplodeLines.classList.toggle('bg-cadAccentSoft', showExplodeLines);
+      btnExplodeLines.classList.toggle('text-cadAccent', showExplodeLines);
+      btnExplodeLines.classList.toggle('border-teal-200', showExplodeLines);
+      btnExplodeLines.classList.toggle('bg-slate-100', !showExplodeLines);
+      btnExplodeLines.classList.toggle('text-slate-400', !showExplodeLines);
+      btnExplodeLines.classList.toggle('border-slate-200', !showExplodeLines);
+      updateExplodeLines();
+      showToast(showExplodeLines ? '已顯示爆炸線' : '已隱藏爆炸線');
     });
     let explodeResetAnimId = null;
     btnExplodeReset.addEventListener('click', () => {
       if (explodeResetAnimId) cancelAnimationFrame(explodeResetAnimId);
       const startPct = parseFloat(explodeSlider.value) || 0;
-      if (startPct <= 0.01) {
+      const movedMeshes = getModelMeshes()
+        .filter((m) => m.userData.basePos && m.position.distanceTo(m.userData.basePos) > 0.1)
+        .map((m) => ({
+          mesh: m,
+          startPos: m.position.clone(),
+          endPos: m.userData.basePos.clone(),
+          dist: m.position.distanceTo(m.userData.basePos)
+        }));
+
+      if (movedMeshes.length === 0) {
         explodeSlider.value = 0;
-        explodeSlider.dispatchEvent(new Event('input'));
+        explodeVal.textContent = '0%';
+        clearExplodeLines();
         return;
       }
-      const duration = 1200; // 降低歸位速度：約 1.2 秒緩慢平滑收合
+
+      // 由近到遠排序（內層主結構先裝回，外層小零件/螺絲最後裝回）
+      movedMeshes.sort((a, b) => a.dist - b.dist);
+
+      const speedMult = parseFloat(explodeSpeedSelect?.value) || 1;
+      const basePartDuration = movedMeshes.length > 12 ? 320 : 520;
+      const baseStagger = movedMeshes.length > 12 ? 120 : 260;
+      const perPartDuration = basePartDuration / speedMult; // 單一零件滑回時間 (ms)
+      const stagger = baseStagger / speedMult;              // 零件之間的間隔時間 (ms)
+      const totalDuration = (movedMeshes.length - 1) * stagger + perPartDuration;
       const startTime = performance.now();
+
+      showToast(`開始依序組裝（${speedMult}x，共 ${movedMeshes.length} 個零件）`);
       const step = (now) => {
-        const t = Math.min(1, (now - startTime) / duration);
-        const ease = 1 - Math.pow(1 - t, 3); // easeOutCubic 柔和減速
-        const curPct = startPct * (1 - ease);
+        const elapsed = now - startTime;
+        movedMeshes.forEach((item, idx) => {
+          const localStart = idx * stagger;
+          if (elapsed <= localStart) return;
+          const t = Math.min(1, (elapsed - localStart) / perPartDuration);
+          const ease = 1 - Math.pow(1 - t, 3); // easeOutCubic 柔和減速到位
+          item.mesh.position.lerpVectors(item.startPos, item.endPos, ease);
+        });
+
+        const overallProgress = Math.min(1, elapsed / totalDuration);
+        const curPct = startPct * (1 - overallProgress);
         explodeSlider.value = curPct;
         explodeVal.textContent = `${Math.round(curPct)}%`;
-        const dist = curPct * 0.8;
-        getModelMeshes().forEach((m) => {
-          if (m.userData.basePos && m.userData.explodeDir) {
-            m.position.copy(m.userData.basePos).addScaledVector(m.userData.explodeDir, dist);
-          }
-        });
-        if (t < 1) explodeResetAnimId = requestAnimationFrame(step);
-        else {
+        updateExplodeLines();
+
+        if (elapsed < totalDuration) {
+          explodeResetAnimId = requestAnimationFrame(step);
+        } else {
           explodeResetAnimId = null;
+          movedMeshes.forEach((item) => item.mesh.position.copy(item.endPos));
           explodeSlider.value = 0;
           explodeVal.textContent = '0%';
+          clearExplodeLines();
+          fitCameraToModel();
+          showToast('所有零件已依序組裝完成');
         }
       };
       explodeResetAnimId = requestAnimationFrame(step);
     });
 
+    btnMeasurePin?.addEventListener('click', () => {
+      keepAnnotations = !keepAnnotations;
+      btnMeasurePin.classList.toggle('bg-cadAccentSoft', keepAnnotations);
+      btnMeasurePin.classList.toggle('text-cadAccent', keepAnnotations);
+      btnMeasurePin.classList.toggle('border-teal-200', keepAnnotations);
+      btnMeasurePin.classList.toggle('bg-slate-100', !keepAnnotations);
+      btnMeasurePin.classList.toggle('text-slate-600', !keepAnnotations);
+      btnMeasurePin.classList.toggle('border-transparent', !keepAnnotations);
+      showToast(keepAnnotations ? '已開啟「保留標註」：可連續量測多個尺寸' : '已關閉「保留標註」：僅保留最新一組');
+    });
     btnMeasure.addEventListener('click', () => {
       measureEnabled = !measureEnabled;
       btnMeasure.classList.toggle('bg-cadAccentSoft', measureEnabled);
       btnMeasure.classList.toggle('text-cadAccent', measureEnabled);
       measureBar.classList.toggle('hidden', !measureEnabled);
       measureBar.classList.toggle('flex', measureEnabled);
-      if (measureEnabled && moveEnabled) btnMove.click();
+      if (!measureEnabled) {
+        snapIndicator.visible = false;
+        clearHoverPreview();
+      } else {
+        if (moveEnabled) btnMove.click();
+        updateMeasureResultText();
+      }
     });
     btnMeasureClear.addEventListener('click', clearMeasure);
     document.querySelectorAll('.mmode-btn').forEach((btn) => {
