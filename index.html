@@ -651,6 +651,7 @@
           <button id="btn-unit-in" class="px-2 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-800 transition">in</button>
         </div>
         <button id="btn-measure-pin" type="button" title="保留標註（量測後不自動清除）" class="px-2.5 py-1.5 text-xs sm:text-[13px] font-medium text-cadAccent bg-cadAccentSoft border border-teal-200 rounded-lg transition">保留</button>
+        <button id="btn-measure-quick" type="button" title="快速標註每個可見零件的 W / D / H 與圓柱外徑 Ø" class="px-2.5 py-1.5 text-xs sm:text-[13px] font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition">快速標註</button>
         <button id="btn-measure-auto" type="button" title="自動對齊標註到最佳位置（不重疊、不遮擋模型）" class="px-2.5 py-1.5 text-xs sm:text-[13px] font-medium text-cadAccent bg-cadAccentSoft hover:bg-teal-100 border border-teal-200 rounded-lg transition">自動對齊</button>
         <button id="btn-measure-undo" type="button" title="復原上一次刪除的標註" class="px-2.5 py-1.5 text-xs sm:text-[13px] font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition disabled:opacity-40" disabled>復原</button>
         <button id="btn-measure-clear" class="px-2.5 py-1.5 text-xs sm:text-[13px] font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition">清除</button>
@@ -1119,6 +1120,26 @@
     const measureDragPlane = new THREE.Plane();
     const measureDragHit = new THREE.Vector3();
 
+    function updateMeasureUndoBtn() {
+      if (btnMeasureUndo) btnMeasureUndo.disabled = measureUndoStack.length === 0;
+      if (btnMeasureClear) btnMeasureClear.textContent = selectedAnnotation ? '刪除選取' : '清除';
+    }
+
+    function setSelectedAnnotation(ann) {
+      if (selectedAnnotation?.label) {
+        selectedAnnotation.label.material.color.setHex(0xFFFFFF);
+        const prevLeader = selectedAnnotation.label.userData?.leaderLine;
+        if (prevLeader?.material) prevLeader.material.color.setHex(0x0F172A);
+      }
+      selectedAnnotation = ann || null;
+      if (selectedAnnotation?.label) {
+        selectedAnnotation.label.material.color.setHex(0xFCA5A5);
+        const nextLeader = selectedAnnotation.label.userData?.leaderLine;
+        if (nextLeader?.material) nextLeader.material.color.setHex(0xEF4444);
+      }
+      updateMeasureUndoBtn();
+    }
+
     const scene = new THREE.Scene();
     scene.add(explodeLabelsGroup);
     scene.add(explodeGhostGroup);
@@ -1452,6 +1473,15 @@
     window.addEventListener('keyup', (e) => {
       if (e.key === 'Control') controls.mouseButtons.MIDDLE = THREE.MOUSE.ROTATE;
     });
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+      const tag = document.activeElement?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || document.activeElement?.isContentEditable) return;
+      if (selectedAnnotation) {
+        e.preventDefault();
+        deleteSelectedAnnotation();
+      }
+    });
     window.addEventListener('blur', () => {
       controls.mouseButtons.MIDDLE = THREE.MOUSE.ROTATE;
     });
@@ -1623,17 +1653,11 @@
       if (mat) {
         if (displayMode === 'wireframe') {
           mat.color.setHex(0xF4F4F4);
-          if (mat.emissive) {
-            mat.emissive.setHex(0xF4F4F4);
-            mat.emissiveIntensity = 1.0;
-          }
+          if (mat.emissive) { mat.emissive.setHex(0xF4F4F4); mat.emissiveIntensity = 1.0; }
         } else {
           const targetColor = colorMode === 'mono' ? selectedMonoColor : (mesh.userData.multiColor ?? 0x94A3B8);
           mat.color.setHex(targetColor);
-          if (mat.emissive) {
-            mat.emissive.setHex(0x000000);
-            mat.emissiveIntensity = 0;
-          }
+          if (mat.emissive) { mat.emissive.setHex(0x000000); mat.emissiveIntensity = 0; }
         }
         mat.clippingPlanes = sectionEnabled ? [clipPlane] : [];
         mat.needsUpdate = true;
@@ -1645,6 +1669,20 @@
           mesh.userData.edgeLine.material.clippingPlanes = sectionEnabled ? [clipPlane] : [];
           mesh.userData.edgeLine.material.needsUpdate = true;
         }
+      }
+      if (mesh.material) {
+        const isGhostTrans = !!mesh.userData.transparentMode;
+        const isMoveDimmed = moveEnabled && selectedMoveMeshes.length > 0 && !selectedMoveMeshes.includes(mesh);
+        if (isGhostTrans) {
+          mesh.material.transparent = true;
+          mesh.material.opacity = 0.35;
+          mesh.material.depthWrite = false;
+        } else if (!isMoveDimmed) {
+          mesh.material.transparent = false;
+          mesh.material.opacity = 1.0;
+          mesh.material.depthWrite = true;
+        }
+        mesh.material.needsUpdate = true;
       }
     }
 
@@ -1768,7 +1806,9 @@
     }
 
     function addMeasureMarker(pos, color = 0xFF0000) {
-      measureGroup.add(createHighlightPoint(pos, 0.95, color, 999));
+      const marker = createHighlightPoint(pos, 0.95, color, 999);
+      (currentAnnotationGroup || measureGroup).add(marker);
+      return marker;
     }
 
     function createHighlightEdgeTube(start, end, radius = 0.4, color = 0x22D3EE, renderOrder = 998) {
@@ -1828,11 +1868,20 @@
     }
 
     function addMeasureCallout(anchorPt, text, offsetVec = new THREE.Vector3(12, 12, 0)) {
+      if (!currentAnnotationGroup) {
+        currentAnnotationGroup = new THREE.Group();
+        measureGroup.add(currentAnnotationGroup);
+      }
+      // 直接將標註貼在零件邊緣附近，避免拉到模型外部很遠
+      const edgeOffset = offsetVec && offsetVec.lengthSq() > 0.001
+        ? offsetVec.clone()
+        : new THREE.Vector3(8, 6, 4);
+
       const c = document.createElement('canvas');
       c.width = 256;
       c.height = 64;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(4, 6, 248, 52, 12);
       else ctx.rect(4, 6, 248, 52);
@@ -1846,50 +1895,30 @@
       const tex = new THREE.CanvasTexture(c);
       const spriteMat = new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true });
       const sprite = new THREE.Sprite(spriteMat);
-      sprite.position.copy(anchorPt).add(offsetVec);
-      sprite.scale.set(28, 7, 1);
+      sprite.position.copy(anchorPt).add(edgeOffset);
+      sprite.scale.set(26, 6.5, 1);
       sprite.renderOrder = 1001;
 
-      const lineGeo = new THREE.BufferGeometry().setFromPoints([anchorPt, sprite.position]);
-      const lineMat = new THREE.LineBasicMaterial({ color: 0x0F172A, depthTest: false, transparent: true, opacity: 0.7 });
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([anchorPt.clone(), sprite.position.clone()]);
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x10B981, depthTest: false, transparent: true, opacity: 0.92 });
       const leaderLine = new THREE.Line(lineGeo, lineMat);
       leaderLine.renderOrder = 1000;
 
       sprite.userData.leaderLine = leaderLine;
       sprite.userData.anchorPt = anchorPt.clone();
-      const targetGroup = currentAnnotationGroup || measureGroup;
+      const targetGroup = currentAnnotationGroup;
       targetGroup.add(leaderLine);
       targetGroup.add(sprite);
+
+      const ann = { group: targetGroup, label: sprite };
+      targetGroup.userData.annotation = ann;
+      targetGroup.traverse((obj) => {
+        obj.userData.annotation = ann;
+      });
+      sprite.userData.annotation = ann;
+      measureAnnotations.push(ann);
       measureLabels.push(sprite);
-      if (currentAnnotationGroup) {
-        const ann = { group: currentAnnotationGroup, label: sprite };
-        sprite.userData.annotation = ann;
-        measureAnnotations.push(ann);
-        currentAnnotationGroup = null;
-      }
-    }
-
-    function updateMeasureUndoBtn() {
-      if (btnMeasureUndo) btnMeasureUndo.disabled = measureUndoStack.length === 0;
-      if (btnMeasureClear) {
-        btnMeasureClear.textContent = selectedAnnotation ? '刪除選取' : '清除';
-      }
-    }
-
-    function setSelectedAnnotation(ann) {
-      if (selectedAnnotation && selectedAnnotation.label) {
-        selectedAnnotation.label.material.color.setHex(0xFFFFFF);
-        if (selectedAnnotation.label.userData.leaderLine) {
-          selectedAnnotation.label.userData.leaderLine.material.color.setHex(0x0F172A);
-        }
-      }
-      selectedAnnotation = ann;
-      if (selectedAnnotation && selectedAnnotation.label) {
-        selectedAnnotation.label.material.color.setHex(0xFCA5A5);
-        if (selectedAnnotation.label.userData.leaderLine) {
-          selectedAnnotation.label.userData.leaderLine.material.color.setHex(0xEF4444);
-        }
-      }
+      currentAnnotationGroup = null;
       updateMeasureUndoBtn();
     }
 
@@ -2382,19 +2411,36 @@
         for (const it of items) {
           const ov = this.overrides.get(it.mesh.uuid);
           const radial = it.center.clone().sub(center);
-          const distance = ov?.dist ?? span * (0.28 + Math.min(radial.length() / span, 0.25));
+          // 計算防幽靈重疊的最小安全距離：沿方向投影的包絡半徑 + 舒適間距
           const dirs = ov?.dir?.lengthSq() ? [ov.dir.clone().normalize()] : axes;
           let best = Infinity;
+          let bestDir = dirs[0];
+          let bestBlockers = new Set();
           for (const dir of dirs) {
-            const blockers = items.filter((other) => other !== it && blocks(it, other, dir, distance));
+            const projRadius =
+              Math.abs(dir.x) * it.size.x * 0.5 +
+              Math.abs(dir.y) * it.size.y * 0.5 +
+              Math.abs(dir.z) * it.size.z * 0.5;
+            const safeDist = ov?.dist ?? Math.max(span * 0.24, projRadius * 1.45 + span * 0.08);
+            const blockers = items.filter((other) => other !== it && blocks(it, other, dir, safeDist));
             const align = radial.lengthSq() > eps * eps ? radial.clone().normalize().dot(dir) : 0;
             const score = blockers.length * 10 - align;
             if (score < best) {
               best = score;
-              it.dir = dir.clone();
-              it.blockers = new Set(blockers);
+              bestDir = dir.clone();
+              bestBlockers = new Set(blockers);
             }
           }
+          it.dir = bestDir;
+          it.blockers = bestBlockers;
+          const projRadius =
+            Math.abs(it.dir.x) * it.size.x * 0.5 +
+            Math.abs(it.dir.y) * it.size.y * 0.5 +
+            Math.abs(it.dir.z) * it.size.z * 0.5;
+          // 約 3.6～4.4 倍自身包絡的舒適爆炸間距：讓零件清楚脫離原位幽靈參照，並保留連貫輔助線
+          const layerBoost = 1 + Math.min(it.depth || 0, 2) * 0.12;
+          const comfortMultiplier = THREE.MathUtils.clamp(3.6 + (projRadius / Math.max(span, 1e-6)) * 1.6, 3.6, 4.4);
+          const distance = ov?.dist ?? Math.min(span * 1.85, Math.max(span * 0.58, projRadius * comfortMultiplier * layerBoost + span * 0.22));
           it.dist = distance;
           const parent = it.mesh.parent;
           const inv = parent ? parent.matrixWorld.clone().invert() : new THREE.Matrix4();
@@ -2495,7 +2541,11 @@
               return;
             }
             this.pause();
-            if (this.progress === 0) showToast('所有層級已組裝復原');
+            if (this.progress >= 99.5) fitCameraToExplodedBounds();
+            if (this.progress === 0) {
+              showToast('所有層級已組裝復原');
+              fitCameraToModel();
+            }
             return;
           }
           this.applyProgress(next);
@@ -2566,10 +2616,11 @@
         explodeBar.classList.add('flex');
         btnExplode.classList.add('bg-cadAccentSoft', 'text-cadAccent');
         ExplodeSystem.ensurePlan();
-        ExplodeSystem.applyProgress(100);
-        fitCameraToModel();
-        ExplodeSystem.applyProgress(0);
-        ExplodeSystem.play(1);
+        if (ExplodeSystem.progress <= 0.5) {
+          ExplodeSystem.play(1);
+        } else {
+          updateExplodeLines();
+        }
       } else {
         ExplodeSystem.pause();
         explodeBar.classList.add('hidden');
@@ -2902,6 +2953,22 @@
         });
         actions.appendChild(btnVis);
 
+        const isTrans = !!mesh.userData.transparentMode;
+        const btnTrans = document.createElement('button');
+        btnTrans.type = 'button';
+        btnTrans.title = isTrans ? '恢復不透明' : '半透明顯示';
+        btnTrans.className = `p-1 rounded-md transition ${isTrans ? 'bg-sky-100 text-sky-700' : 'text-slate-400 hover:text-sky-600 hover:bg-sky-50'}`;
+        btnTrans.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="currentColor" fill-opacity="${isTrans ? '0.32' : '0.12'}" /><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" /></svg>`;
+        btnTrans.addEventListener('click', (e) => {
+          e.stopPropagation();
+          mesh.userData.transparentMode = !mesh.userData.transparentMode;
+          if (!mesh.visible && mesh.userData.transparentMode) mesh.visible = true;
+          applyStyleToMesh(mesh);
+          rebuildPartsList();
+          showToast(mesh.userData.transparentMode ? `已設為半透明：${mesh.name}` : `已恢復不透明：${mesh.name}`);
+        });
+        actions.appendChild(btnTrans);
+
         const isPinned = ExplodeSystem.overrides.get(mesh.uuid)?.dist === 0;
         const btnPin = document.createElement('button');
         btnPin.type = 'button';
@@ -3013,42 +3080,70 @@
       controls.update();
     }
 
-    function setProjectionMode(mode) {
-      if (projectionMode === mode) return;
-      const prevCam = activeCamera;
-      const dist = prevCam.position.distanceTo(controls.target);
-
-      projectionMode = mode;
-      activeCamera = mode === 'ortho' ? orthoCamera : perspCamera;
-      activeCamera.position.copy(prevCam.position);
-      activeCamera.quaternion.copy(prevCam.quaternion);
-
-      if (mode === 'ortho') {
-        const curW = container?.clientWidth || window.innerWidth;
-        const curH = container?.clientHeight || window.innerHeight;
-        const curAspect = curW / curH;
-        const frustumH = 2 * dist * Math.tan(THREE.MathUtils.degToRad(perspCamera.fov / 2));
-        orthoCamera.left = (-frustumH * curAspect) / 2;
-        orthoCamera.right = (frustumH * curAspect) / 2;
-        orthoCamera.top = frustumH / 2;
-        orthoCamera.bottom = -frustumH / 2;
-        orthoCamera.zoom = 1;
-        orthoCamera.updateProjectionMatrix();
-      } else {
-        const frustumH = (orthoCamera.top - orthoCamera.bottom) / orthoCamera.zoom;
-        const newDist = (frustumH / 2) / Math.tan(THREE.MathUtils.degToRad(perspCamera.fov / 2));
-        const dir = activeCamera.position.clone().sub(controls.target).normalize();
-        activeCamera.position.copy(controls.target).addScaledVector(dir, newDist);
+    // 爆炸 100% 時將展開零件與幽靈參照一併納入可視範圍
+    function fitCameraToExplodedBounds() {
+      const box = new THREE.Box3().setFromObject(modelGroup);
+      if (showExplodeGhost && explodeGhostGroup.children.length > 0) {
+        box.expandByObject(explodeGhostGroup);
       }
+      if (box.isEmpty()) return;
 
+      const sphere = box.getBoundingSphere(new THREE.Sphere());
+      const center = sphere.center.clone();
+      const radius = Math.max(sphere.radius, 1);
+
+      const curW = container?.clientWidth || window.innerWidth;
+      const curH = container?.clientHeight || window.innerHeight;
+      const curAspect = curW / curH;
+
+      const asideEl = document.querySelector('aside');
+      const asideRect = asideEl ? asideEl.getBoundingClientRect() : null;
+      const safeLeft = asideRect ? asideRect.right + 16 : (curW < 640 ? 84 : 96);
+      const availW = Math.max(curW - safeLeft - 24, curW * 0.45);
+      const availH = Math.max(curH - 120, curH * 0.55);
+
+      const pad = curW < 640 ? 2.75 : 3.05;
+      const frustumH = Math.max(radius * pad * (curH / availH), (radius * pad * (curW / availW)) / curAspect);
+      const frustumW = frustumH * curAspect;
+
+      orthoCamera.left = -frustumW / 2;
+      orthoCamera.right = frustumW / 2;
+      orthoCamera.top = frustumH / 2;
+      orthoCamera.bottom = -frustumH / 2;
+      orthoCamera.zoom = 1;
+      orthoCamera.updateProjectionMatrix();
+
+      const dist = (frustumH / 2) / Math.tan(THREE.MathUtils.degToRad(perspCamera.fov / 2));
+      const dir = activeCamera.position.clone().sub(controls.target).normalize();
+      if (dir.lengthSq() < 0.001) dir.set(1, 0.85, 1).normalize();
+      controls.target.copy(center);
+      orthoCamera.position.copy(center).addScaledVector(dir, dist);
+      perspCamera.position.copy(center).addScaledVector(dir, dist);
+      controls.update();
+    }
+
+    function setProjectionMode(mode) {
+      projectionMode = mode === 'persp' ? 'persp' : 'ortho';
+      const prevCam = activeCamera;
+      const dist = Math.max(prevCam.position.distanceTo(controls.target), 1);
+      const dir = prevCam.position.clone().sub(controls.target).normalize();
+      if (dir.lengthSq() < 0.001) dir.set(1, 0.85, 1).normalize();
+
+      activeCamera = projectionMode === 'ortho' ? orthoCamera : perspCamera;
+      activeCamera.position.copy(controls.target).addScaledVector(dir, dist);
+      activeCamera.lookAt(controls.target);
       controls.object = activeCamera;
       transformControl.camera = activeCamera;
       rotateControl.camera = activeCamera;
       controls.update();
 
-      const isOrtho = mode === 'ortho';
-      btnProjOrtho.className = `proj-btn flex-1 py-1.5 flex items-center justify-center rounded-lg transition ${isOrtho ? 'bg-cadAccentSoft text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
-      btnProjPersp.className = `proj-btn flex-1 py-1.5 flex items-center justify-center rounded-lg transition ${!isOrtho ? 'bg-cadAccentSoft text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
+      const isOrtho = projectionMode === 'ortho';
+      if (btnProjOrtho) {
+        btnProjOrtho.className = `proj-btn flex-1 py-1.5 flex items-center justify-center rounded-lg transition ${isOrtho ? 'bg-cadAccentSoft text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
+      }
+      if (btnProjPersp) {
+        btnProjPersp.className = `proj-btn flex-1 py-1.5 flex items-center justify-center rounded-lg transition ${!isOrtho ? 'bg-cadAccentSoft text-cadAccent shadow-sm' : 'text-slate-600 hover:text-slate-800'}`;
+      }
     }
 
     function getActiveTabName() {
@@ -3627,8 +3722,12 @@
       if (measureEnabled) {
         if (measureMode === 'f2f') {
           if (measureFaces.length >= 2) {
-            if (keepAnnotations) measureFaces = [];
+            if (keepAnnotations) { measureFaces = []; currentAnnotationGroup = null; }
             else clearMeasure();
+          }
+          if (!currentAnnotationGroup) {
+            currentAnnotationGroup = new THREE.Group();
+            measureGroup.add(currentAnnotationGroup);
           }
           const pt = hits[0].point.clone();
           const normal = getWorldFaceNormal(hits[0]);
@@ -3636,7 +3735,7 @@
 
           const faceColor = measureFaces.length === 1 ? 0xFACC15 : 0xF43F5E;
           const selectedFaceMesh = buildCoplanarFaceHighlight(hits[0], faceColor, 0.5);
-          if (selectedFaceMesh) measureGroup.add(selectedFaceMesh);
+          if (selectedFaceMesh) currentAnnotationGroup.add(selectedFaceMesh);
           if (measureFaces.length === 2) {
             const f1 = measureFaces[0], f2 = measureFaces[1];
             const dot = THREE.MathUtils.clamp(Math.abs(f1.normal.dot(f2.normal)), 0, 1);
@@ -3645,9 +3744,9 @@
               const signedDist = diff.dot(f1.normal);
               const projEnd = f1.point.clone().addScaledVector(f1.normal, signedDist);
               const connTube = createHighlightEdgeTube(f1.point, projEnd, 0.35, 0xFF0000, 998);
-              if (connTube) measureGroup.add(connTube);
-              measureGroup.add(createHighlightPoint(f1.point, 0.95, 0xFF0000, 999));
-              measureGroup.add(createHighlightPoint(projEnd, 0.95, 0xFF0000, 999));
+              if (connTube) currentAnnotationGroup.add(connTube);
+              addMeasureMarker(f1.point, 0xFF0000);
+              addMeasureMarker(projEnd, 0xFF0000);
               const mid = new THREE.Vector3().addVectors(f1.point, projEnd).multiplyScalar(0.5);
               addMeasureCallout(mid, formatDist(Math.abs(signedDist)));
             }
@@ -3658,19 +3757,23 @@
 
         if (measureMode === 'l2l') {
           if (measureLines.length >= 2) {
-            if (keepAnnotations) measureLines = [];
+            if (keepAnnotations) { measureLines = []; currentAnnotationGroup = null; }
             else clearMeasure();
           }
           const edge = getNearestEdge(hits[0]);
           if (!edge) return;
+          if (!currentAnnotationGroup) {
+            currentAnnotationGroup = new THREE.Group();
+            measureGroup.add(currentAnnotationGroup);
+          }
           measureLines.push(edge);
           const selTube = createHighlightEdgeTube(edge.start, edge.end, 0.48, measureLines.length === 1 ? 0xFACC15 : 0xF43F5E, 999);
-          if (selTube) measureGroup.add(selTube);
+          if (selTube) currentAnnotationGroup.add(selTube);
 
           if (measureLines.length === 2) {
             const res = closestPointsBetweenSegments(measureLines[0].start, measureLines[0].end, measureLines[1].start, measureLines[1].end);
             const connTube = createHighlightEdgeTube(res.p1, res.p2, 0.35, 0xFF0000, 998);
-            if (connTube) measureGroup.add(connTube);
+            if (connTube) currentAnnotationGroup.add(connTube);
             addMeasureMarker(res.p1, 0xFF0000);
             addMeasureMarker(res.p2, 0xFF0000);
             const mid = new THREE.Vector3().addVectors(res.p1, res.p2).multiplyScalar(0.5);
@@ -3682,11 +3785,15 @@
 
         if (measureMode === 'hole') {
           if (measureHoles.length >= 2) {
-            if (keepAnnotations) measureHoles = [];
+            if (keepAnnotations) { measureHoles = []; currentAnnotationGroup = null; }
             else clearMeasure();
           }
           const hole = detectHoleFromHit(hits[0]);
           if (!hole) { showToast('未偵測到圓柱面，請點擊圓孔或圓柱側面'); return; }
+          if (!currentAnnotationGroup) {
+            currentAnnotationGroup = new THREE.Group();
+            measureGroup.add(currentAnnotationGroup);
+          }
           measureHoles.push(hole);
           addMeasureMarker(hole.center, 0xFF0000);
 
@@ -3697,11 +3804,11 @@
           ring.position.copy(hole.center);
           ring.lookAt(hole.center.clone().add(hole.axis));
           ring.renderOrder = 999;
-          measureGroup.add(ring);
+          currentAnnotationGroup.add(ring);
 
           if (measureHoles.length === 2) {
             const connTube = createHighlightEdgeTube(measureHoles[0].center, measureHoles[1].center, 0.35, 0xFF0000, 998);
-            if (connTube) measureGroup.add(connTube);
+            if (connTube) currentAnnotationGroup.add(connTube);
             const mid = new THREE.Vector3().addVectors(measureHoles[0].center, measureHoles[1].center).multiplyScalar(0.5);
             addMeasureCallout(mid, formatDist(measureHoles[0].center.distanceTo(measureHoles[1].center)));
           } else {
@@ -3715,16 +3822,20 @@
         if (!snapped) { showToast('請點擊零件的端點（頂點）'); return; }
         const pt = snapped.point;
         if (measurePoints.length >= 2) {
-          if (keepAnnotations) measurePoints = [];
+          if (keepAnnotations) { measurePoints = []; currentAnnotationGroup = null; }
           else clearMeasure();
         }
+        if (!currentAnnotationGroup) {
+          currentAnnotationGroup = new THREE.Group();
+          measureGroup.add(currentAnnotationGroup);
+        }
         measurePoints.push(pt);
-        measureGroup.add(createHighlightPoint(pt, 0.95, 0xFF0000, 999));
+        addMeasureMarker(pt, 0xFF0000);
 
         if (measurePoints.length === 2) {
           const prev = measurePoints[0];
           const connTube = createHighlightEdgeTube(prev, pt, 0.35, 0xFF0000, 998);
-          if (connTube) measureGroup.add(connTube);
+          if (connTube) currentAnnotationGroup.add(connTube);
           const mid = new THREE.Vector3().addVectors(prev, pt).multiplyScalar(0.5);
           addMeasureCallout(mid, formatDist(prev.distanceTo(pt)));
         }
@@ -3734,6 +3845,99 @@
 
     btnMeasureAuto?.addEventListener('click', autoArrangeMeasureLabels);
     btnMeasureUndo?.addEventListener('click', undoDeleteAnnotation);
+
+    function runQuickMeasure() {
+      const meshes = getModelMeshes().filter((m) => m.visible);
+      if (meshes.length === 0) {
+        showToast('目前沒有可見零件可標註');
+        return;
+      }
+
+      let addedCount = 0;
+      const box = new THREE.Box3();
+      const size = new THREE.Vector3();
+      const partMeasureColors = [
+        0x0284C7, // 工程藍
+        0xE11D48, // 玫瑰紅
+        0xD97706, // 琥珀橘
+        0x7C3AED, // 紫羅蘭
+        0x0F766E, // 藍綠
+        0xDB2777, // 桃紅
+        0x4F46E5, // 靛藍
+        0x65A30D  // 萊姆綠
+      ];
+
+      const addEdgeSpan = (pStart, pEnd, labelText, labelOffset, colorHex) => {
+        currentAnnotationGroup = new THREE.Group();
+        measureGroup.add(currentAnnotationGroup);
+        const edgeTube = createHighlightEdgeTube(pStart, pEnd, 0.2, colorHex, 999);
+        if (edgeTube) currentAnnotationGroup.add(edgeTube);
+        const marker = createHighlightPoint(pStart, 0.45, colorHex, 999);
+        currentAnnotationGroup.add(marker);
+        const markerEnd = createHighlightPoint(pEnd, 0.45, colorHex, 999);
+        currentAnnotationGroup.add(markerEnd);
+        const mid = new THREE.Vector3().addVectors(pStart, pEnd).multiplyScalar(0.5);
+        addMeasureCallout(mid, labelText, labelOffset);
+        const lastAnn = measureAnnotations[measureAnnotations.length - 1];
+        const leader = lastAnn?.label?.userData?.leaderLine;
+        if (leader?.material) leader.material.color.setHex(colorHex);
+        addedCount += 1;
+      };
+
+      meshes.forEach((mesh, partIdx) => {
+        mesh.updateWorldMatrix(true, true);
+        box.setFromObject(mesh);
+        if (box.isEmpty()) return;
+        box.getSize(size);
+        const partColor = mesh.userData?.multiColor ?? partMeasureColors[partIdx % partMeasureColors.length];
+
+        // 1. W（X 軸前底邊線）
+        addEdgeSpan(
+          new THREE.Vector3(box.min.x, box.min.y, box.max.z),
+          new THREE.Vector3(box.max.x, box.min.y, box.max.z),
+          `W ${formatDist(size.x)}`,
+          new THREE.Vector3(0, -6, 6),
+          partColor
+        );
+
+        // 2. D（Z 軸右底邊線）
+        addEdgeSpan(
+          new THREE.Vector3(box.max.x, box.min.y, box.min.z),
+          new THREE.Vector3(box.max.x, box.min.y, box.max.z),
+          `D ${formatDist(size.z)}`,
+          new THREE.Vector3(8, -4, 0),
+          partColor
+        );
+
+        // 3. H（Y 軸右前立邊線）
+        addEdgeSpan(
+          new THREE.Vector3(box.max.x, box.min.y, box.max.z),
+          new THREE.Vector3(box.max.x, box.max.y, box.max.z),
+          `H ${formatDist(size.y)}`,
+          new THREE.Vector3(10, 0, 4),
+          partColor
+        );
+
+        // 4. 圓柱外徑 Ø（在圓柱頂緣畫出直徑邊線與 Ø 標註）
+        const params = mesh.geometry?.parameters;
+        if (mesh.geometry?.type === 'CylinderGeometry' && params) {
+          const radius = Math.max(params.radiusTop || 0, params.radiusBottom || 0) * Math.max(mesh.scale.x, mesh.scale.z, 1);
+          if (radius > 0) {
+            const center = box.getCenter(new THREE.Vector3());
+            const pLeft = new THREE.Vector3(center.x - radius, box.max.y, center.z);
+            const pRight = new THREE.Vector3(center.x + radius, box.max.y, center.z);
+            addEdgeSpan(pLeft, pRight, `Ø ${formatDist(radius * 2)}`, new THREE.Vector3(0, 8, 0), partColor);
+          }
+        }
+      });
+
+      if (addedCount > 0) {
+        updateMeasureUndoBtn();
+        showToast(`已完成快速標註（共 ${addedCount} 筆邊線 W/D/H、Ø）`);
+      }
+    }
+
+    document.getElementById('btn-measure-quick')?.addEventListener('click', runQuickMeasure);
     btnMeasureClear.addEventListener('click', () => {
       if (selectedAnnotation) deleteSelectedAnnotation();
       else clearMeasure();
@@ -4213,7 +4417,11 @@
     });
     btnPartsShowAll.addEventListener('click', () => {
       isolatedMesh = null;
-      getModelMeshes().forEach((m) => (m.visible = true));
+      getModelMeshes().forEach((m) => {
+        m.visible = true;
+        m.userData.transparentMode = false;
+        applyStyleToMesh(m);
+      });
       rebuildPartsList();
     });
     btnPartsClearAll.addEventListener('click', () => {
