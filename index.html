@@ -41,19 +41,29 @@
   </style>
 </head>
 <body class="bg-cadBg text-slate-800 select-none">
-  <header id="tab-bar" class="fixed top-0 left-0 right-0 z-30 h-10 bg-white/90 backdrop-blur-md border-b border-slate-200/90 flex items-center pl-14 pr-2.5 sm:px-2.5 gap-1.5">
+  <header id="tab-bar" class="fixed top-0 left-0 right-0 z-30 h-10 bg-white/90 backdrop-blur-md border-b border-slate-200/90 flex items-center px-3 gap-2">
     <div id="tabs-list" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0 h-full py-1"></div>
     <button id="btn-tab-add" title="開啟新檔案分頁" class="shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-cadAccent hover:bg-cadAccentSoft transition">+</button>
   </header>
+
   <div id="canvas-container" class="w-full h-full relative"></div>
   <input type="file" id="file-input" accept=".step,.stp,.iges,.igs" class="hidden" />
+
+  <aside class="fixed top-12 left-3 z-20 flex flex-col gap-2 bg-white/90 backdrop-blur-md border border-slate-200/90 p-2 rounded-2xl shadow-md">
+    <button id="btn-open" class="w-14 h-14 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 transition text-xs font-medium">開啟</button>
+    <button id="btn-fit" class="w-14 h-14 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 transition text-xs font-medium">全圖</button>
+    <button id="btn-share-html" class="w-14 h-14 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 transition text-xs font-medium">分享</button>
+  </aside>
+
+  <div id="triad-container" class="fixed bottom-2 left-2 sm:bottom-3 sm:left-3 z-20 w-24 h-24 sm:w-28 sm:h-28 pointer-events-none"></div>
+
   <footer class="fixed bottom-2 right-2 sm:bottom-4 sm:right-4 z-20">
     <div class="flex items-center gap-2 bg-white/90 backdrop-blur-md border border-slate-200/90 px-3.5 py-2 rounded-full shadow-md text-xs font-medium text-slate-700">
       <span id="status-text">目前模型：簡易機構示意</span>
     </div>
   </footer>
-  <div id="triad-container" class="fixed bottom-2 left-2 sm:bottom-3 sm:left-3 z-20 w-24 h-24 sm:w-28 sm:h-28 pointer-events-none"></div>
-  <div id="toast" class="fixed bottom-6 sm:bottom-8 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-800/90 text-white text-xs px-4 py-2 rounded-full shadow-lg pointer-events-none"></div>
+
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-800/90 text-white text-xs px-4 py-2 rounded-full shadow-lg pointer-events-none"></div>
 
   <script type="importmap">
     {
@@ -63,20 +73,33 @@
       }
     }
   </script>
+  <script src="https://cdn.jsdelivr.net/npm/occt-import-js@0.0.22/dist/occt-import-js.js"></script>
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
     const container = document.getElementById('canvas-container');
+    const triadContainer = document.getElementById('triad-container');
+    const statusText = document.getElementById('status-text');
+    const toastEl = document.getElementById('toast');
+
+    function showToast(msg) {
+      if (!toastEl) return;
+      toastEl.textContent = msg;
+      toastEl.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.add('hidden'), 2400);
+    }
+
     const scene = new THREE.Scene();
-    const w = container.clientWidth || window.innerWidth;
-    const h = container.clientHeight || window.innerHeight;
+    const initW = container.clientWidth || window.innerWidth;
+    const initH = container.clientHeight || window.innerHeight;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(w, h);
+    renderer.setSize(initW, initH);
     container.appendChild(renderer.domElement);
 
-    const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 10000);
+    const camera = new THREE.PerspectiveCamera(40, initW / initH, 0.1, 10000);
     camera.position.set(160, 130, 160);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -86,32 +109,137 @@
     dirLight.position.set(200, 300, 220);
     scene.add(dirLight);
 
-    const group = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.BoxGeometry(100, 14, 70), new THREE.MeshStandardMaterial({ color: 0x94A3B8, roughness: 0.45 }));
-    base.position.set(0, 7, 0);
-    const block = new THREE.Mesh(new THREE.BoxGeometry(48, 36, 42), new THREE.MeshStandardMaterial({ color: 0x7DD3FC, roughness: 0.4 }));
-    block.position.set(-12, 32, 0);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 56, 32), new THREE.MeshStandardMaterial({ color: 0xFDA4AF, roughness: 0.35 }));
-    shaft.position.set(24, 42, 0);
-    group.add(base, block, shaft);
-    scene.add(group);
+    const triadScene = new THREE.Scene();
+    const triadCamera = new THREE.OrthographicCamera(-2.2, 2.2, 2.2, -2.2, 0.1, 100);
+    triadCamera.position.set(0, 0, 10);
+    const triadRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    triadRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    triadRenderer.setSize(triadContainer.clientWidth || 112, triadContainer.clientHeight || 112);
+    triadContainer.appendChild(triadRenderer.domElement);
 
-    document.getElementById('tabs-list').innerHTML = '<div class="px-2.5 py-1 rounded-lg text-xs font-medium bg-cadAccentSoft text-cadAccent">簡易機構示意</div>';
+    const triadAxes = new THREE.Group();
+    function addAxis(dir, hex, label) {
+      const grp = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.15, 16), new THREE.MeshBasicMaterial({ color: hex }));
+      shaft.position.y = 0.575;
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.36, 16), new THREE.MeshBasicMaterial({ color: hex }));
+      cone.position.y = 1.31;
+      grp.add(shaft, cone);
+      grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+
+      const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+      const ctx = c.getContext('2d'); ctx.font = 'bold 40px Inter, sans-serif'; ctx.fillStyle = hex;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, 32, 34);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+      sp.scale.set(0.68, 0.68, 1); sp.position.copy(dir).multiplyScalar(1.78);
+      triadAxes.add(grp, sp);
+    }
+    triadAxes.add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16), new THREE.MeshBasicMaterial({ color: 0x334155 })));
+    addAxis(new THREE.Vector3(1, 0, 0), '#EF4444', 'X');
+    addAxis(new THREE.Vector3(0, 1, 0), '#10B981', 'Y');
+    addAxis(new THREE.Vector3(0, 0, 1), '#3B82F6', 'Z');
+    triadScene.add(triadAxes);
+
+    let modelGroup = new THREE.Group();
+    function createDemoModel() {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(100, 14, 70), new THREE.MeshStandardMaterial({ color: 0x94A3B8, roughness: 0.45 }));
+      base.name = '底座板 (Base Plate)'; base.position.set(0, 7, 0);
+      const block = new THREE.Mesh(new THREE.BoxGeometry(48, 36, 42), new THREE.MeshStandardMaterial({ color: 0x7DD3FC, roughness: 0.4 }));
+      block.name = '支撐座 (Bracket)'; block.position.set(-12, 32, 0);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 56, 32), new THREE.MeshStandardMaterial({ color: 0xFDA4AF, roughness: 0.35 }));
+      shaft.name = '主軸套 (Shaft Sleeve)'; shaft.position.set(24, 42, 0);
+      g.add(base, block, shaft);
+      return g;
+    }
+
+    function fitCamera() {
+      const box = new THREE.Box3().setFromObject(modelGroup);
+      if (box.isEmpty()) return;
+      const sphere = box.getBoundingSphere(new THREE.Sphere());
+      const dist = (sphere.radius * 2.4) / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2));
+      const dir = camera.position.clone().sub(controls.target).normalize();
+      if (dir.lengthSq() < 0.001) dir.set(1, 0.85, 1).normalize();
+      controls.target.copy(sphere.center);
+      camera.position.copy(sphere.center).addScaledVector(dir, dist);
+      controls.update();
+    }
+
+    function setModel(name, group) {
+      scene.remove(modelGroup);
+      modelGroup = group;
+      scene.add(modelGroup);
+      statusText.textContent = `目前模型：${name}`;
+      document.getElementById('tabs-list').innerHTML = `<div class="px-2.5 py-1 rounded-lg text-xs font-medium bg-cadAccentSoft text-cadAccent">${name}</div>`;
+      fitCamera();
+    }
+
+    setModel('簡易機構示意', createDemoModel());
+
+    const fileInput = document.getElementById('file-input');
+    document.getElementById('btn-open').addEventListener('click', () => fileInput.click());
+    document.getElementById('btn-tab-add').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      showToast(`正在讀取 ${file.name} ...`);
+      try {
+        const occt = await occtimportjs({ locateFile: (p) => `https://cdn.jsdelivr.net/npm/occt-import-js@0.0.22/dist/${p}` });
+        const buf = new Uint8Array(await file.arrayBuffer());
+        const ext = file.name.toLowerCase();
+        const res = (ext.endsWith('.igs') || ext.endsWith('.iges')) ? occt.ReadIgesFile(buf, null) : occt.ReadStepFile(buf, null);
+        const grp = new THREE.Group();
+        const palette = [0x94A3B8, 0x7DD3FC, 0xFDA4AF, 0x6EE7B7, 0xFDBA74];
+        res.meshes.forEach((m, i) => {
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(m.attributes.position.array, 3));
+          if (m.attributes.normal) geo.setAttribute('normal', new THREE.Float32BufferAttribute(m.attributes.normal.array, 3));
+          if (m.index) geo.setIndex(new THREE.BufferAttribute(new Uint32Array(m.index.array), 1));
+          const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: palette[i % palette.length], roughness: 0.45 }));
+          mesh.name = m.name || `零件_${i + 1}`;
+          grp.add(mesh);
+        });
+        setModel(file.name, grp);
+        showToast(`已載入：${file.name}`);
+      } catch (err) {
+        console.error(err);
+        showToast('載入失敗，請確認檔案格式');
+      }
+      fileInput.value = '';
+    });
+
+    document.getElementById('btn-fit').addEventListener('click', fitCamera);
+    document.getElementById('btn-share-html').addEventListener('click', () => {
+      const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'leo-3d-viewer.html';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('已匯出檢視器 HTML');
+    });
 
     function animate() {
       requestAnimationFrame(animate);
       controls.update();
       renderer.render(scene, camera);
+      triadAxes.quaternion.copy(camera.quaternion).invert();
+      triadRenderer.render(triadScene, triadCamera);
     }
     animate();
 
-    window.addEventListener('resize', () => {
-      const nw = container.clientWidth || window.innerWidth;
-      const nh = container.clientHeight || window.innerHeight;
-      renderer.setSize(nw, nh);
-      camera.aspect = nw / nh;
+    function onResize() {
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-    });
+      fitCamera();
+    }
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', () => setTimeout(onResize, 220));
   </script>
 </body>
 </html>
