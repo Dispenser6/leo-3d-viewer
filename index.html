@@ -6770,6 +6770,14 @@
 
     function animateCameraToDir(dir, dist) {
       const nDir = dir.clone().normalize();
+      // 永遠保持標準 Y-up，避免 OrbitControls 單指旋轉軸歪掉；
+      // 純俯視／仰視時給極微小 Z 偏移避免 lookAt 退化。
+      orthoCamera.up.set(0, 1, 0);
+      perspCamera.up.set(0, 1, 0);
+      if (Math.abs(nDir.y) > 0.9999) {
+        nDir.z = nDir.y > 0 ? 1e-4 : -1e-4;
+        nDir.normalize();
+      }
       const targetPos = controls.target.clone().addScaledVector(nDir, dist);
       orthoCamera.position.copy(targetPos);
       perspCamera.position.copy(targetPos);
@@ -6792,12 +6800,6 @@
       syncSectionAxisUI();
       syncSectionSliderRange();
       updateClipPlane();
-      // 法線接近世界 Y 時 lookAt 會退化，先給相機一個不平行的 up。
-      const up = Math.abs(normal.y) < 0.9
-        ? new THREE.Vector3(0, 1, 0)
-        : new THREE.Vector3(0, 0, normal.y > 0 ? -1 : 1);
-      orthoCamera.up.copy(up);
-      perspCamera.up.copy(up);
       const dist = Math.max(activeCamera.position.distanceTo(controls.target), 1);
       animateCameraToDir(normal, dist);
     }
@@ -8874,11 +8876,6 @@
               showToast(`已正視${datumHit.label}，剖面對齊基準面（拉滑桿剖切）`);
             } else {
               selectedRefPlane = { normal: datumHit.normal.clone(), point: datumHit.center.clone() };
-              const up = Math.abs(datumHit.normal.y) < 0.9
-                ? new THREE.Vector3(0, 1, 0)
-                : new THREE.Vector3(0, 0, datumHit.normal.y > 0 ? -1 : 1);
-              orthoCamera.up.copy(up);
-              perspCamera.up.copy(up);
               const dist = Math.max(activeCamera.position.distanceTo(controls.target), 1);
               animateCameraToDir(datumHit.normal, dist);
               showToast(`已正視${datumHit.label}`);
@@ -9342,11 +9339,6 @@
       viewChevron?.classList.remove('rotate-180');
       if (selectedRefPlane?.normal) {
         const normal = selectedRefPlane.normal.clone().normalize();
-        const up = Math.abs(normal.y) < 0.9
-          ? new THREE.Vector3(0, 1, 0)
-          : new THREE.Vector3(0, 0, normal.y > 0 ? -1 : 1);
-        orthoCamera.up.copy(up);
-        perspCamera.up.copy(up);
         const dist = Math.max(activeCamera.position.distanceTo(controls.target), 1);
         animateCameraToDir(normal, dist);
         showToast('已正視於所選面');
