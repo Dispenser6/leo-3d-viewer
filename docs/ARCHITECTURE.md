@@ -131,6 +131,7 @@ flowchart LR
 > **實碼備註（避免 AI 誤判）**：
 > 1. `showPartQuickMenu`（L2370）與其相關按鈕事件（`pqmPin`/`pqmTrans`/`pqmIso`/`pqmHide`）已定義，但目前實碼中無畫布右鍵呼叫點；若未來要接上右鍵快顯選單，需注意與 `OrbitControls` 右鍵平移（`RIGHT: THREE.MOUSE.PAN`）的衝突。
 > 2. 量測標註採兩段式刪除：首次單擊選取標註並提示「已選取標註（再點一下或按 Delete 可刪除）」，再次單擊已選取標註或按 `Delete` / `Backspace`（已排除輸入框焦點）即刪除該標註。
+> 3. **待辦註記（正視於 `#btn-normal-to` 手機版體驗）**：目前一般模式點模型表面（`faceHit?.face`）尚未寫入 `selectedRefPlane`，且 `releaseSectionDrag` 點擊容差為固定 `4px`（手機觸控容易誤判為拖曳）。未來修改時可補上點面記錄 `selectedRefPlane` 並將觸控容差放寬至 `12px`。
 
 ---
 
