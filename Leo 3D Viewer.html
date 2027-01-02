@@ -1031,19 +1031,19 @@
   <section id="top-toolbar" class="fixed top-12 sm:top-14 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 sm:gap-3">
     <div class="relative flex flex-col items-center">
       <button id="btn-view-toggle" title="視角方位" class="flex items-center gap-1.5 sm:gap-2 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl hover:bg-slate-200/60 transition">
-        <!-- 視角方位：左下正面方框＋右上背面方框，斜線連成立體感；背面框內向下、向左粗箭頭示意視角方向。 -->
-        <svg class="w-8 h-8 sm:w-9 sm:h-9 text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <!-- 水平略收，視覺寬高與旁邊「顯示樣式」圖示一致。 -->
-          <g transform="translate(12 12) scale(0.92 1) translate(-12 -12)">
-            <rect x="9.5" y="3.5" width="11" height="11" fill="none"/>
-            <path d="M3.5 9.5L9.5 3.5M14.5 9.5L20.5 3.5M14.5 20.5L20.5 14.5"/>
-            <polygon points="10.6,3.5 13,3.5 13,6.6 14.3,6.6 11.8,9.4 9.3,6.6 10.6,6.6" fill="currentColor" stroke="none"/>
-            <polygon points="20.5,11.6 20.5,14 17.4,14 17.4,15.3 14.6,12.8 17.4,10.3 17.4,11.6" fill="currentColor" stroke="none"/>
-            <rect x="3.5" y="9.5" width="11" height="11" fill="#FFFFFF"/>
-            <rect x="3.5" y="9.5" width="11" height="11" fill="currentColor" fill-opacity="0.14"/>
-          </g>
+        <!-- 視角方位：左下正面方框＋右上背面方框，斜線連成立體感；背面框內向下、向左細箭頭示意視角方向。 -->
+        <svg class="w-6 h-6 text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="square" stroke-linejoin="miter">
+          <!-- 背面方框與立體斜線（單層 1px 細線） -->
+          <rect x="8.5" y="3.5" width="12" height="12" fill="none" stroke-width="1"/>
+          <path d="M3.5 8.5L8.5 3.5M15.5 8.5L20.5 3.5M15.5 20.5L20.5 15.5" stroke-width="1"/>
+          <!-- 向下與向左實心俐落箭頭（對齊像素、不糊） -->
+          <polygon points="11.8,3.8 13.2,3.8 13.2,6.2 14.5,6.2 12.5,8.3 10.5,6.2 11.8,6.2" fill="currentColor" stroke="none"/>
+          <polygon points="20.2,11.8 20.2,13.2 17.8,13.2 17.8,14.5 15.7,12.5 17.8,10.5 17.8,11.8" fill="currentColor" stroke="none"/>
+          <!-- 前方正方框（底色與畫布同色遮蔽背面線，填色與顯示樣式圖示一致為 currentColor 0.22） -->
+          <rect x="3.5" y="8.5" width="12" height="12" fill="#E6E8EB" stroke="none"/>
+          <rect x="3.5" y="8.5" width="12" height="12" fill="currentColor" fill-opacity="0.22" stroke-width="1"/>
         </svg>
-        <svg id="view-chevron" class="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <svg id="view-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
       </button>
@@ -1125,7 +1125,7 @@
         </div>
         <!-- 正視於：透視菱形平面＋中心往上箭頭（無圓點），放在視角方位選單裡；不做 hover 面反白，避免干擾操作。 -->
         <button id="btn-normal-to" type="button" title="正視於" aria-label="正視於" class="mt-2 w-full h-11 flex items-center justify-center gap-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:border-cadAccent hover:bg-cadAccentSoft/60 transition">
-          <svg class="w-7 h-7 sm:w-8 sm:h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
             <polygon points="12,11 21.5,15.5 12,20 2.5,15.5" fill="currentColor" fill-opacity="0.14" stroke="currentColor" />
             <path d="M12 15.5V3.4" stroke="currentColor" />
             <path d="M9.4 6L12 3.2L14.6 6" stroke="currentColor" />
@@ -1137,11 +1137,11 @@
 
     <div class="relative flex flex-col items-center">
       <button id="btn-display-mode" title="顯示樣式" class="flex items-center gap-1.5 sm:gap-2 text-slate-700 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl hover:bg-slate-200/60 transition">
-        <svg id="icon-display-mode" class="w-8 h-8 sm:w-9 sm:h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+        <svg id="icon-display-mode" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
           <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="currentColor" fill-opacity="0.22" />
           <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
         </svg>
-        <svg id="display-mode-chevron" class="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <svg id="display-mode-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
       </button>
@@ -1171,7 +1171,7 @@
 
     <!-- 基準面：參照 SolidWorks 前基準面圖示——直立透視平面（左長邊、右短邊往上錯開、上下斜邊），中心垂直虛線軸上下穿出外框；無填色，線條沿用本 Viewer 單色風格。 -->
     <button id="btn-datum-toggle" type="button" title="基準面（前 / 上 / 右）顯示開關" aria-label="基準面顯示開關" aria-pressed="false" class="flex items-center px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl text-slate-700 hover:bg-slate-200/60 transition">
-      <svg class="w-7 h-7 sm:w-8 sm:h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+      <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
         <polygon points="5,6.8 19,3.6 19,17.2 5,20.4" fill="none" stroke="currentColor" />
         <path d="M12 2.2V21.8" stroke="currentColor" stroke-dasharray="4.2 3.5" />
       </svg>
