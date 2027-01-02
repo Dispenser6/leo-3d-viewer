@@ -685,17 +685,17 @@
       flex-direction: column !important;
       gap: 1px;
     }
-    /* 右下角極簡操作手勢提示（不依賴未收錄的 Tailwind class） */
+    /* 右下角極簡操作手勢提示（置於右下零組件按鈕上方，不被壓住裁切） */
     #gesture-hint {
       position: fixed;
-      right: 12px;
-      bottom: 8px;
+      right: 14px;
+      bottom: 58px;
       z-index: 15;
       pointer-events: none;
       font-size: 11px;
       line-height: 1.2;
       color: #475569;
-      background: rgba(255, 255, 255, 0.78);
+      background: rgba(255, 255, 255, 0.82);
       backdrop-filter: blur(4px);
       padding: 3px 9px;
       border-radius: 9999px;
@@ -704,7 +704,7 @@
     }
     #gesture-hint .hint-mobile { display: none; }
     @media (max-width: 639.98px) {
-      #gesture-hint { bottom: 6px; right: 8px; font-size: 10px; }
+      #gesture-hint { bottom: 54px; right: 10px; font-size: 10px; }
       #gesture-hint .hint-desktop { display: none; }
       #gesture-hint .hint-mobile { display: inline; }
     }
@@ -8477,12 +8477,8 @@
       btnMeasure.classList.toggle('bg-cadAccentSoft', measureEnabled);
       btnMeasure.classList.toggle('text-cadAccent', measureEnabled);
       if (!measureEnabled) {
-        // 離開量測：未開「保留」時一併清除所有量測標籤，開「保留」則只清暫存狀態。
-        if (!keepAnnotations) {
-          clearMeasure();
-        } else {
-          clearMeasureTempState();
-        }
+        // 關閉量測立即清除所有量測標籤與暫存狀態
+        clearMeasure();
         lastSmartMeasureText = '';
         renderer.domElement.style.cursor = '';
         updateFreeDragCursor();
