@@ -9948,11 +9948,14 @@
         const fontSize = Math.max(18, Math.round(item.width * 5.2));
         ctx.font = `600 ${fontSize}px system-ui, -apple-system, "Microsoft JhengHei", sans-serif`;
         ctx.textBaseline = 'top';
+        const tw = ctx.measureText(item.text).width;
+        const drawX = Math.max(6, Math.min(markupCanvas.width - tw - 8, item.x));
+        const drawY = Math.max(6, Math.min(markupCanvas.height - fontSize * 1.2, item.y));
         ctx.lineWidth = Math.max(3, fontSize * 0.14);
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-        ctx.strokeText(item.text, item.x, item.y);
+        ctx.strokeText(item.text, drawX, drawY);
         ctx.fillStyle = item.color;
-        ctx.fillText(item.text, item.x, item.y);
+        ctx.fillText(item.text, drawX, drawY);
       }
       ctx.restore();
     }
@@ -10158,10 +10161,21 @@
       }
       if (!text || !pt) return;
       pushMarkupUndoSnapshot();
+      const fontSize = Math.max(18, Math.round(markupWidth * pt.strokeScale * 5.2));
+      let clampedX = pt.x;
+      let clampedY = pt.y;
+      if (markupCtx && markupCanvas) {
+        markupCtx.save();
+        markupCtx.font = `600 ${fontSize}px system-ui, -apple-system, "Microsoft JhengHei", sans-serif`;
+        const tw = markupCtx.measureText(text).width;
+        markupCtx.restore();
+        clampedX = Math.max(6, Math.min(markupCanvas.width - tw - 8, pt.x));
+        clampedY = Math.max(6, Math.min(markupCanvas.height - fontSize * 1.2, pt.y));
+      }
       markupItems.push({
         type: 'text',
-        x: pt.x,
-        y: pt.y,
+        x: clampedX,
+        y: clampedY,
         text,
         color: markupColor,
         width: markupWidth * pt.strokeScale
@@ -10355,8 +10369,8 @@
     markupCanvas?.addEventListener('wheel', (e) => {
       e.preventDefault();
       const raw = getMarkupCanvasRawPoint(e);
-      const clampedDelta = Math.max(-120, Math.min(120, e.deltaY));
-      const factor = Math.pow(1.08, -clampedDelta / 100);
+      const clampedDelta = Math.max(-100, Math.min(100, e.deltaY));
+      const factor = Math.pow(1.03, -clampedDelta / 100);
       const nextScale = Math.max(0.3, Math.min(5, markupView.scale * factor));
       const wx = (raw.x - markupView.panX) / markupView.scale;
       const wy = (raw.y - markupView.panY) / markupView.scale;
@@ -10376,9 +10390,14 @@
           markupEditingTextIndex = i;
           markupPendingTextPt = null;
           if (markupTextInput) {
-            const maxLeft = Math.max(8, stageRect.width - 190);
+            const canvasRect = markupCanvas.getBoundingClientRect();
+            const canvasLeft = canvasRect.left - stageRect.left;
+            const canvasRight = canvasRect.right - stageRect.left;
+            const boxW = Math.min(220, Math.max(120, canvasRect.width - 16));
+            markupTextInput.style.width = `${boxW}px`;
+            const maxLeft = Math.max(canvasLeft + 8, canvasRight - boxW - 8);
             const maxTop = Math.max(8, stageRect.height - 44);
-            markupTextInput.style.left = `${Math.max(8, Math.min(maxLeft, e.clientX - stageRect.left))}px`;
+            markupTextInput.style.left = `${Math.max(canvasLeft + 8, Math.min(maxLeft, e.clientX - stageRect.left))}px`;
             markupTextInput.style.top = `${Math.max(8, Math.min(maxTop, e.clientY - stageRect.top - 10))}px`;
             markupTextInput.style.color = item.color || markupColor;
             markupTextInput.style.fontSize = `${Math.max(14, Math.round(markupWidth * 3.6))}px`;
@@ -10493,9 +10512,14 @@
         const strokeScale = Math.max(1, (pt.scaleX + pt.scaleY) * 0.5);
         markupPendingTextPt = { x: pt.x, y: pt.y, strokeScale };
         if (markupTextInput) {
-          const maxLeft = Math.max(8, stageRect.width - 190);
+          const canvasRect = markupCanvas.getBoundingClientRect();
+          const canvasLeft = canvasRect.left - stageRect.left;
+          const canvasRight = canvasRect.right - stageRect.left;
+          const boxW = Math.min(220, Math.max(120, canvasRect.width - 16));
+          markupTextInput.style.width = `${boxW}px`;
+          const maxLeft = Math.max(canvasLeft + 8, canvasRight - boxW - 8);
           const maxTop = Math.max(8, stageRect.height - 44);
-          markupTextInput.style.left = `${Math.max(8, Math.min(maxLeft, e.clientX - stageRect.left))}px`;
+          markupTextInput.style.left = `${Math.max(canvasLeft + 8, Math.min(maxLeft, e.clientX - stageRect.left))}px`;
           markupTextInput.style.top = `${Math.max(8, Math.min(maxTop, e.clientY - stageRect.top - 10))}px`;
           markupTextInput.style.color = markupColor;
           markupTextInput.style.fontSize = `${Math.max(14, Math.round(markupWidth * 3.6))}px`;
