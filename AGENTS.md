@@ -50,3 +50,5 @@
 
 1. **手動回歸驗證**：修改 `Leo 3D Viewer.html` 後，依 `docs/ARCHITECTURE.md` §8 執行對應回歸項目（涉及互斥、事件鏈、座標或分頁時必測跨功能交叉劇本）。
 2. **文件同步義務**：凡新增／刪除頂層 `let`、`userData` 欄位、`localStorage` 鍵值、功能面板、事件優先序或快速鍵，須依 `docs/ARCHITECTURE.md` §9 同步更新對應章節（本檔僅於紅線或架構章節變動時更新，並維持 ≤ 120 行）。
+3. **修改前先徵詢同意**：所有主要功能必須保留；若發現功能有問題需修正或建議移除項目，必須先回報並取得使用者同意後才可動手修改。
+4. **Commit 後提醒推上 GitHub**：每次改碼完成、經使用者確認並建立本機 Git commit 後，主動提醒使用者是否要同步 `Leo 3D Viewer.html` → `index.html` 並推上 GitHub（`origin/main` 供 GitHub Pages 部署；未經同意不主動 push）。
