@@ -663,6 +663,10 @@
     aside.is-aside-horizontal .aside-drag-handle svg {
       transform: rotate(90deg);
     }
+    /* 工具列拖到上方變橫向時，讓視角／顯示樣式／基準面列下移錯位，避免被壓住 */
+    body.has-aside-horizontal #top-toolbar {
+      top: 8.5rem !important;
+    }
     /* ICON 統一規格：主功能圖示同尺寸、同線寬、同圓角端點；
        下拉／功能條圖示略小一級，線寬一致。viewBox 32 的視角圖示
        線寬按比例放大，渲染出來與 24 的一樣粗。 */
@@ -1210,7 +1214,7 @@
       <span class="text-xs sm:text-[13px] font-medium mt-1 leading-none">爆炸</span>
     </button>
 
-    <button id="btn-measure" title="量測（距離 / 角度）" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 border border-transparent transition">
+    <button id="btn-measure" title="量測（距離 / 孔徑 / 弧長）" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex flex-col items-center justify-center text-slate-700 hover:bg-slate-100 border border-transparent transition">
       <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
         <path d="M9.5 6.5h6.2A4.3 4.3 0 0 1 20 10.8v3.9a4.3 4.3 0 0 1-4.3 4.3H9.5a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2z" fill="currentColor" fill-opacity="0.1" />
         <path d="M10.5 6.5V5a1.2 1.2 0 0 1 1.2-1.2h3.4A1.2 1.2 0 0 1 16.3 5v1.5" />
@@ -1879,6 +1883,11 @@
 
   <!-- Toast 提示 -->
   <div id="toast" class="fixed bottom-6 sm:bottom-8 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-800/90 text-white text-xs px-4 py-2 rounded-full shadow-lg pointer-events-none transition-opacity whitespace-nowrap"></div>
+
+  <!-- 操作手勢提示（右下角極簡常駐，不擋操作） -->
+  <div id="gesture-hint" class="fixed bottom-2 right-3 z-10 pointer-events-none text-[10px] text-slate-500/80 bg-white/60 backdrop-blur-sm px-2 py-0.5 rounded-full border border-slate-200/60 hidden sm:block">
+    左鍵旋轉 · 右鍵平移 · 滾輪縮放 · F 全圖
+  </div>
 
   <!-- 互動游標特效層 -->
   <div id="cursor-fx-layer" aria-hidden="true"></div>
@@ -4281,16 +4290,9 @@
         mat.color.setHex(mesh.userData?.multiColor ?? 0x94A3B8);
       }
 
-      if (isSelected) {
-        mat.emissive?.setHex?.(0x0F766E);
-        mat.emissiveIntensity = 0.28;
-      } else if (isHighlighted) {
-        mat.emissive?.setHex?.(0x0284C7);
-        mat.emissiveIntensity = 0.38;
-      } else {
-        mat.emissive?.setHex?.(0x000000);
-        mat.emissiveIntensity = 0;
-      }
+      // 選取／高亮改以外框線呈現，不染亮實體面色（避免單色模式看起來像套用失敗）
+      mat.emissive?.setHex?.(0x000000);
+      mat.emissiveIntensity = 0;
 
       // 移除隱藏線（hiddenRemoved）＝實體白面＋可見邊線，靠不透明面遮住
       // 背面邊線。絕不能用 mat.wireframe，那會把三角網格全畫出來。
@@ -4311,11 +4313,12 @@
       mat.needsUpdate = true;
 
       if (mesh.userData?.edgeLine) {
-        mesh.userData.edgeLine.visible = displayMode === 'shadedEdges' || hiddenRemoved;
+        mesh.userData.edgeLine.visible = displayMode === 'shadedEdges' || hiddenRemoved || isSelected || isHighlighted;
         // 邊線跟實體面用同一個剖切平面：不然剖到兩端全切掉時
         // 面沒了、線框還留著，看起來像模型只剩骨架。
         const edgeMat = mesh.userData.edgeLine.material;
         if (edgeMat) {
+          edgeMat.color?.setHex?.(isSelected ? 0x0F766E : (isHighlighted ? 0x0284C7 : 0x334155));
           edgeMat.clippingPlanes = sectionEnabled ? [clipPlane] : [];
           edgeMat.clipShadows = sectionEnabled;
           edgeMat.needsUpdate = true;
@@ -6350,8 +6353,8 @@
         measureBar?.classList.add('hidden');
         measureBar?.classList.remove('flex');
         btnMeasure?.classList.remove('bg-cadAccentSoft', 'text-cadAccent');
-        clearMeasureTempState();
       }
+      clearMeasure();
     }
 
     function exitSectionFunction() {
@@ -6377,7 +6380,10 @@
       explodeBar?.classList.remove('flex');
       btnExplode?.classList.remove('bg-cadAccentSoft', 'text-cadAccent');
       // 只有爆炸真的開著才復原零件位置，避免誤還原移動模式已移好的零件。
-      if (wasActive) ExplodeSystem.resetImmediately();
+      if (wasActive) {
+        ExplodeSystem.resetImmediately();
+        clearExplodeLines();
+      }
       if (!moveEnabled) {
         selectedMoveMeshes = [];
         syncMovePivot();
@@ -6470,24 +6476,10 @@
           hideBarOnly(displayModeDropdown);
           displayModeChevron?.classList.remove('rotate-180');
         }
-      },
-      {
-        panel: measureBar, zones: [asideToolbar], hideDelay: PANEL_AUTO_HIDE_MS,
-        trigger: btnMeasure, isEnabled: () => measureEnabled,
-        hide: () => hideBarOnly(measureBar), show: () => showBarOnly(measureBar)
-      },
-      {
-        panel: moveBar, zones: [asideToolbar], hideDelay: PANEL_AUTO_HIDE_MS,
-        trigger: btnMove, isEnabled: () => moveEnabled,
-        hide: () => hideBarOnly(moveBar), show: () => showBarOnly(moveBar)
-      },
-      // 剖面面板不自動收起：X/Y/Z 軸向與滑桿要隨時點得到，
-      // 收起只發生在再點一次剖面或切換其他功能時。
-      {
-        panel: explodeBar, zones: [asideToolbar], hideDelay: PANEL_AUTO_HIDE_MS,
-        trigger: btnExplode, isEnabled: () => explodeEnabled,
-        hide: () => hideBarOnly(explodeBar), show: () => showBarOnly(explodeBar)
       }
+      // 量測／移動／剖面／爆炸四條底部功能面板均不自動收起，
+      // 確保模式啟用期間說明、結果與控制項常駐可見；
+      // 收起只發生在再點一次同按鈕或切換其他功能時。
     ].filter((item) => item.panel);
     autoHidePanels.forEach((item) => { item.timer = null; item.lastPanelDist = null; });
 
@@ -6592,7 +6584,11 @@
     function clearMoveSelection() {
       selectedMoveMeshes = [];
       transformControl.detach();
+      transformControl.enabled = false;
       transformControl.visible = false;
+      rotateControl.detach();
+      rotateControl.enabled = false;
+      rotateControl.visible = false;
       rotateGuideGroup.visible = false;
       applyStyleAll();
       if (moveSelectedCount) moveSelectedCount.textContent = '點擊零件以多選';
@@ -7231,6 +7227,7 @@
         const topThreshold = (tabRect ? tabRect.bottom : 40) + 28;
         const isTop = yPos <= topThreshold;
         aside.classList.toggle('is-aside-horizontal', isTop);
+        document.body.classList.toggle('has-aside-horizontal', isTop);
         return isTop;
       };
 
@@ -7296,6 +7293,7 @@
       aside.addEventListener('dblclick', (e) => {
         if (e.target.closest('button, label, input, select')) return;
         aside.classList.remove('is-aside-pinned', 'is-aside-horizontal');
+        document.body.classList.remove('has-aside-horizontal');
         aside.style.removeProperty('--aside-x');
         aside.style.removeProperty('--aside-y');
         saveAsidePos(null);
@@ -8910,8 +8908,9 @@
         const datumHit = pendingDatumHit;
         pendingFaceHit = null;
         pendingDatumHit = null;
+        const clickTol = e?.pointerType === 'touch' ? 12 : 4;
         const isClick = e &&
-          Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) <= 4;
+          Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) <= clickTol;
         if (isClick && !measureEnabled && !moveEnabled) {
           if (datumHit) {
             if (sectionEnabled) {
@@ -8927,6 +8926,11 @@
             selectPart(faceHit.object);
             applySectionFaceNormal(faceHit);
           } else if (faceHit?.face) {
+            selectedRefPlane = {
+              normal: getWorldFaceNormal(faceHit),
+              point: faceHit.point.clone(),
+              mesh: faceHit.object
+            };
             selectPart(faceHit.object, { toast: !isExplodeActive() });
           }
         }
@@ -9384,9 +9388,12 @@
         const normal = selectedRefPlane.normal.clone().normalize();
         const dist = Math.max(activeCamera.position.distanceTo(controls.target), 1);
         animateCameraToDir(normal, dist);
+        if (selectedRefPlane.mesh) {
+          selectPart(selectedRefPlane.mesh, { toast: false });
+        }
         showToast('已正視於所選面');
       } else {
-        showToast('正視於用法之後再定，先點基準面或剖面中的面');
+        showToast('請先點擊模型表面或基準面，再按「正視於」');
       }
     });
     document.querySelectorAll('.view-btn').forEach((btn) => {
@@ -9404,6 +9411,7 @@
         if (dir) {
           const dist = Math.max(activeCamera.position.distanceTo(controls.target), 1);
           animateCameraToDir(dir, dist);
+          fitCameraToModel();
         }
         viewDropdown?.classList.add('hidden');
         viewChevron?.classList.remove('rotate-180');
@@ -11053,6 +11061,7 @@
       let lastMoveAt = performance.now();
       let clickSnapUntil = 0;
       let visible = false;
+      let overUI = false;
       let rafId = null;
 
       const _projA = new THREE.Vector3();
@@ -11099,8 +11108,13 @@
         const isSectioning = !isMeasuring && !isExploding && Boolean(sectionEnabled);
 
         if (visible) {
-          caliperEl.style.display = isExploding ? 'none' : 'block';
-          gearEl.style.display = isExploding ? 'block' : 'none';
+          if (overUI) {
+            caliperEl.style.display = 'none';
+            gearEl.style.display = 'none';
+          } else {
+            caliperEl.style.display = isExploding ? 'none' : 'block';
+            gearEl.style.display = isExploding ? 'block' : 'none';
+          }
         }
 
         // 量測模式自動退開一點點且微縮，完全不擋量測點擊點
@@ -11154,6 +11168,10 @@
         targetX = e.clientX;
         targetY = e.clientY;
         lastMoveAt = performance.now();
+        // 滑到工具列／面板／彈窗上自動隱藏卡尺，避免遮住數值與滑桿
+        overUI = Boolean(e.target && e.target.closest && e.target.closest(
+          'aside, header, section, #parts-panel, #color-palette-popover, #export-modal, #view-dropdown, #display-mode-dropdown'
+        ));
         if (!visible) {
           curX = targetX + 14;
           curY = targetY + 12;
