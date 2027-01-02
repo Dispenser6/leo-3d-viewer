@@ -887,6 +887,136 @@
         height: 4.5rem;
       }
     }
+
+    /* 截圖標記（Markup）工作區與工具列 */
+    .markup-modal-card {
+      width: min(94vw, 1120px);
+      height: min(90vh, 780px);
+    }
+    .markup-stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background-color: #E6E8EB;
+      padding: 12px;
+    }
+    #markup-canvas {
+      max-width: 100%;
+      max-height: 100%;
+      display: block;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.12);
+      border-radius: 6px;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .markup-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 8px 12px;
+      border-top: 1px solid #e2e8f0;
+      background: #ffffff;
+      flex-wrap: wrap;
+    }
+    .markup-btn {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 52px;
+      padding: 5px 10px;
+      border-radius: 9999px;
+      border: 1.5px solid transparent;
+      color: #475569;
+      font-size: 11px;
+      line-height: 1.1;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      background: transparent;
+      cursor: pointer;
+    }
+    .markup-btn:hover:not(:disabled) {
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .markup-btn.is-active {
+      color: #0284c7;
+      border-color: #94a3b8;
+      background-color: #f8fafc;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+    .markup-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .markup-divider {
+      width: 1px;
+      height: 28px;
+      background-color: #e2e8f0;
+      margin: 0 6px;
+    }
+    .markup-popover {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 8px 10px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      z-index: 60;
+      white-space: nowrap;
+    }
+    .markup-popover.is-open {
+      display: flex;
+    }
+    .markup-swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1px #cbd5e1;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .markup-swatch:hover { transform: scale(1.12); }
+    .markup-swatch.is-selected { box-shadow: 0 0 0 2px #0284c7; }
+    .markup-width-opt {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      color: #334155;
+      cursor: pointer;
+    }
+    .markup-width-opt:hover { background: #f1f5f9; }
+    .markup-width-opt.is-selected { background: #e0f2fe; color: #0369a1; font-weight: 600; }
+    #markup-text-input {
+      position: absolute;
+      z-index: 55;
+      display: none;
+      min-width: 120px;
+      padding: 3px 8px;
+      border: 1.5px dashed #0284c7;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.92);
+      outline: none;
+      font-family: system-ui, -apple-system, "Microsoft JhengHei", sans-serif;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+    }
   </style>
 </head>
 <body class="bg-cadBg text-slate-800 select-none">
@@ -1455,19 +1585,111 @@
        改由工具列與功能列避開它（見 clampPinnedBar / clampAsidePos）。 -->
   <div id="triad-container" class="fixed bottom-2 left-2 sm:bottom-3 sm:left-3 z-40 w-24 h-24 sm:w-28 sm:h-28 pointer-events-none"></div>
 
-  <!-- 截圖預覽彈窗 -->
-  <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col">
-      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-        <span class="text-sm font-semibold text-slate-800">透明背景截圖 (PNG)</span>
-        <button id="btn-export-close" class="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition">×</button>
+  <!-- 截圖與標記彈窗 -->
+  <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-3">
+    <div class="markup-modal-card bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+      <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-semibold text-slate-800">截圖與標記 (PNG)</span>
+          <span class="text-xs text-slate-400 hidden sm:inline">可直接在圖上標註後複製或下載</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-export-copy" class="px-3.5 py-1.5 text-xs font-medium text-cadAccent bg-cadAccentSoft hover:bg-teal-100 rounded-lg transition">複製圖片</button>
+          <button id="btn-export-download" class="px-3.5 py-1.5 text-xs font-medium text-white bg-cadAccent hover:bg-teal-800 rounded-lg transition">下載 PNG</button>
+          <button id="btn-export-close" class="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition">×</button>
+        </div>
       </div>
-      <div class="p-4 checkerboard-bg flex items-center justify-center max-h-[60vh] overflow-auto">
-        <img id="export-preview-img" alt="截圖預覽" class="max-w-full max-h-[50vh] object-contain" />
+
+      <div id="markup-stage" class="markup-stage">
+        <canvas id="markup-canvas"></canvas>
+        <input id="markup-text-input" type="text" placeholder="輸入標註文字，按 Enter 確認" />
+        <img id="export-preview-img" alt="截圖預覽" class="hidden" />
       </div>
-      <div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-slate-100 bg-slate-50">
-        <button id="btn-export-copy" class="px-3.5 py-1.5 text-xs font-medium text-cadAccent bg-cadAccentSoft hover:bg-teal-100 rounded-lg transition">複製圖片</button>
-        <button id="btn-export-download" class="px-3.5 py-1.5 text-xs font-medium text-white bg-cadAccent hover:bg-teal-800 rounded-lg transition">下載 PNG</button>
+
+      <div class="markup-toolbar">
+        <button type="button" data-markup-tool="select" class="markup-btn" title="選取／移動／刪除單一標記">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 3l14 8-6.5 1.8L10 19.5 5 3z" />
+          </svg>
+          <span>選取</span>
+        </button>
+        <button type="button" data-markup-tool="pen" class="markup-btn is-active" title="鉛筆手繪">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+          <span>鉛筆</span>
+        </button>
+        <button type="button" data-markup-tool="arrow" class="markup-btn" title="指向箭頭">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 19L19 5" /><path d="M11 5h8v8" />
+          </svg>
+          <span>箭頭</span>
+        </button>
+        <button type="button" data-markup-tool="cloud" class="markup-btn" title="雲形框（修訂雲）">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6.5 16.5a2.5 2.5 0 0 1-1-4.8 3 3 0 0 1 2.7-4.5 3.2 3.2 0 0 1 5.6 0 3 3 0 0 1 4.7 3.5 2.6 2.6 0 0 1-.8 5 2.8 2.8 0 0 1-4.4 1.6 2.8 2.8 0 0 1-4.6-.1 2.5 2.5 0 0 1-2.2-.7Z" />
+          </svg>
+          <span>雲形</span>
+        </button>
+        <button type="button" data-markup-tool="text" class="markup-btn" title="點擊畫布輸入文字">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6h16M12 6v13M8.5 19h7" />
+          </svg>
+          <span>文字</span>
+        </button>
+        <button type="button" id="btn-markup-clear" class="markup-btn" title="清除全部標記">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+          </svg>
+          <span>刪除</span>
+        </button>
+
+        <div class="markup-divider"></div>
+
+        <div class="relative">
+          <button type="button" id="btn-markup-color" class="markup-btn" title="標記顏色">
+            <span id="markup-color-dot" class="w-5 h-5 rounded-full border border-slate-300" style="background-color:#EF4444;"></span>
+            <span>顏色</span>
+          </button>
+          <div id="markup-color-popover" class="markup-popover">
+            <button type="button" class="markup-swatch is-selected" data-markup-color="#EF4444" style="background:#EF4444;" title="紅"></button>
+            <button type="button" class="markup-swatch" data-markup-color="#F97316" style="background:#F97316;" title="橘"></button>
+            <button type="button" class="markup-swatch" data-markup-color="#EAB308" style="background:#EAB308;" title="黃"></button>
+            <button type="button" class="markup-swatch" data-markup-color="#22C55E" style="background:#22C55E;" title="綠"></button>
+            <button type="button" class="markup-swatch" data-markup-color="#2563EB" style="background:#2563EB;" title="藍"></button>
+            <button type="button" class="markup-swatch" data-markup-color="#1E293B" style="background:#1E293B;" title="黑"></button>
+            <input id="markup-custom-color" type="color" value="#EF4444" title="自訂顏色" class="w-6 h-6 rounded cursor-pointer border-0 p-0" />
+          </div>
+        </div>
+
+        <div class="relative">
+          <button type="button" id="btn-markup-width" class="markup-btn" title="線條粗細">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <path d="M5 19L19 5" />
+            </svg>
+            <span>線粗</span>
+          </button>
+          <div id="markup-width-popover" class="markup-popover">
+            <button type="button" class="markup-width-opt" data-markup-width="2.5">細</button>
+            <button type="button" class="markup-width-opt is-selected" data-markup-width="4.5">中</button>
+            <button type="button" class="markup-width-opt" data-markup-width="7.5">粗</button>
+          </div>
+        </div>
+
+        <div class="markup-divider"></div>
+
+        <button type="button" id="btn-markup-undo" class="markup-btn" title="退回上一步" disabled>
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+          </svg>
+          <span>退回</span>
+        </button>
+        <button type="button" id="btn-markup-redo" class="markup-btn" title="重做下一步" disabled>
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 0 0 0 12h3" />
+          </svg>
+          <span>重做</span>
+        </button>
       </div>
     </div>
   </div>
@@ -9076,28 +9298,687 @@
         lastTwoFingerTapAt = now;
       }
     }, { passive: true });
+    // 截圖標記（Markup）子系統
+    const markupStage = document.getElementById('markup-stage');
+    const markupCanvas = document.getElementById('markup-canvas');
+    const markupCtx = markupCanvas ? markupCanvas.getContext('2d') : null;
+    const markupTextInput = document.getElementById('markup-text-input');
+    const btnMarkupClear = document.getElementById('btn-markup-clear');
+    const btnMarkupColor = document.getElementById('btn-markup-color');
+    const markupColorDot = document.getElementById('markup-color-dot');
+    const markupColorPopover = document.getElementById('markup-color-popover');
+    const markupCustomColor = document.getElementById('markup-custom-color');
+    const btnMarkupWidth = document.getElementById('btn-markup-width');
+    const markupWidthPopover = document.getElementById('markup-width-popover');
+    const btnMarkupUndo = document.getElementById('btn-markup-undo');
+    const btnMarkupRedo = document.getElementById('btn-markup-redo');
+    const markupToolBtns = document.querySelectorAll('[data-markup-tool]');
+    const markupSwatchBtns = document.querySelectorAll('[data-markup-color]');
+    const markupWidthOpts = document.querySelectorAll('[data-markup-width]');
+
+    let markupBaseImage = null;
+    let markupTool = 'pen';
+    let markupColor = '#EF4444';
+    let markupWidth = 4.5;
+    let markupItems = [];
+    let markupUndoStack = [];
+    let markupRedoStack = [];
+    let markupSelectedIndices = new Set();
+    let markupDrawing = false;
+    let markupDraft = null;
+    let markupDraggingSelect = false;
+    let markupDragLastPt = null;
+    let markupDragSnapshot = null;
+    let markupDragMoved = false;
+    let markupMarqueeStart = null;
+    let markupMarqueeEnd = null;
+    let markupMarqueeAdditive = false;
+    let markupPendingTextPt = null;
+
+    function cloneMarkupItems(list) {
+      return list.map((it) => (it.type === 'pen'
+        ? { ...it, points: (it.points || []).map((p) => ({ x: p.x, y: p.y })) }
+        : { ...it }));
+    }
+
+    function pushMarkupUndoSnapshot(snapshot) {
+      markupUndoStack.push(snapshot || cloneMarkupItems(markupItems));
+      if (markupUndoStack.length > 50) markupUndoStack.shift();
+      markupRedoStack = [];
+    }
+
+    function closeMarkupPopovers() {
+      markupColorPopover?.classList.remove('is-open');
+      markupWidthPopover?.classList.remove('is-open');
+    }
+
+    function cancelMarkupTextInput() {
+      if (!markupTextInput) return;
+      markupTextInput.style.display = 'none';
+      markupTextInput.value = '';
+      markupPendingTextPt = null;
+    }
+
+    function syncMarkupButtons() {
+      if (btnMarkupUndo) btnMarkupUndo.disabled = markupUndoStack.length === 0;
+      if (btnMarkupRedo) btnMarkupRedo.disabled = markupRedoStack.length === 0;
+      if (btnMarkupClear) {
+        btnMarkupClear.disabled = markupItems.length === 0;
+        btnMarkupClear.title = markupSelectedIndices.size > 0
+          ? `刪除已選取的 ${markupSelectedIndices.size} 個標記`
+          : '清除全部標記';
+      }
+    }
+
+    function distToSegment(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq < 1e-6) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function getMarkupItemBounds(ctx, item) {
+      if (!item) return null;
+      if (item.type === 'pen') {
+        const pts = item.points || [];
+        if (pts.length === 0) return null;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        pts.forEach((p) => {
+          if (p.x < minX) minX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y > maxY) maxY = p.y;
+        });
+        const pad = Math.max(8, item.width);
+        return { x: minX - pad, y: minY - pad, w: (maxX - minX) + pad * 2, h: (maxY - minY) + pad * 2 };
+      }
+      if (item.type === 'arrow' || item.type === 'cloud') {
+        const minX = Math.min(item.x1, item.x2), maxX = Math.max(item.x1, item.x2);
+        const minY = Math.min(item.y1, item.y2), maxY = Math.max(item.y1, item.y2);
+        const pad = item.type === 'cloud' ? Math.max(14, item.width * 2) : Math.max(10, item.width * 2);
+        return { x: minX - pad, y: minY - pad, w: (maxX - minX) + pad * 2, h: (maxY - minY) + pad * 2 };
+      }
+      if (item.type === 'text' && item.text) {
+        const fontSize = Math.max(18, Math.round(item.width * 5.2));
+        ctx.save();
+        ctx.font = `600 ${fontSize}px system-ui, -apple-system, "Microsoft JhengHei", sans-serif`;
+        const tw = ctx.measureText(item.text).width;
+        ctx.restore();
+        const pad = 6;
+        return { x: item.x - pad, y: item.y - pad, w: tw + pad * 2, h: fontSize * 1.15 + pad * 2 };
+      }
+      return null;
+    }
+
+    function hitTestMarkupItem(ctx, item, px, py) {
+      if (!item) return false;
+      if (item.type === 'pen') {
+        const pts = item.points || [];
+        const tol = Math.max(12, item.width * 2);
+        if (pts.length === 1) return Math.hypot(px - pts[0].x, py - pts[0].y) <= tol;
+        for (let i = 1; i < pts.length; i++) {
+          if (distToSegment(px, py, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y) <= tol) return true;
+        }
+        return false;
+      }
+      if (item.type === 'arrow') {
+        const tol = Math.max(14, item.width * 2.5);
+        return distToSegment(px, py, item.x1, item.y1, item.x2, item.y2) <= tol;
+      }
+      const b = getMarkupItemBounds(ctx, item);
+      if (!b) return false;
+      return px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
+    }
+
+    function translateMarkupItem(item, dx, dy) {
+      if (!item) return;
+      if (item.type === 'pen') {
+        (item.points || []).forEach((p) => { p.x += dx; p.y += dy; });
+      } else if (item.type === 'arrow' || item.type === 'cloud') {
+        item.x1 += dx; item.y1 += dy;
+        item.x2 += dx; item.y2 += dy;
+      } else if (item.type === 'text') {
+        item.x += dx; item.y += dy;
+      }
+    }
+
+    function deleteSelectedMarkupItems() {
+      if (markupSelectedIndices.size === 0) return false;
+      pushMarkupUndoSnapshot();
+      markupItems = markupItems.filter((_, idx) => !markupSelectedIndices.has(idx));
+      markupSelectedIndices.clear();
+      syncMarkupButtons();
+      renderMarkupCanvas();
+      return true;
+    }
+
+    function rectContainsRect(outer, inner) {
+      return inner.x >= outer.x && inner.y >= outer.y
+        && (inner.x + inner.w) <= (outer.x + outer.w)
+        && (inner.y + inner.h) <= (outer.y + outer.h);
+    }
+
+    function rectIntersectsRect(a, b) {
+      return a.x <= (b.x + b.w) && (a.x + a.w) >= b.x
+        && a.y <= (b.y + b.h) && (a.y + a.h) >= b.y;
+    }
+
+    function drawMarkupCloud(ctx, x1, y1, x2, y2, color, width) {
+      const minX = Math.min(x1, x2), maxX = Math.max(x1, x2);
+      const minY = Math.min(y1, y2), maxY = Math.max(y1, y2);
+      const w = maxX - minX, h = maxY - minY;
+      if (w < 6 || h < 6) return;
+      const step = Math.max(14, Math.min(34, Math.min(w, h) * 0.28));
+      const pts = [];
+      const pushEdge = (ax, ay, bx, by) => {
+        const len = Math.hypot(bx - ax, by - ay);
+        const n = Math.max(2, Math.round(len / step));
+        for (let i = 0; i < n; i++) {
+          const t = i / n;
+          pts.push({ x: ax + (bx - ax) * t, y: ay + (by - ay) * t });
+        }
+      };
+      pushEdge(minX, minY, maxX, minY);
+      pushEdge(maxX, minY, maxX, maxY);
+      pushEdge(maxX, maxY, minX, maxY);
+      pushEdge(minX, maxY, minX, minY);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const p1 = pts[i];
+        const p2 = pts[(i + 1) % pts.length];
+        const mx = (p1.x + p2.x) * 0.5;
+        const my = (p1.y + p2.y) * 0.5;
+        const dx = p2.x - p1.x, dy = p2.y - p1.y;
+        const segLen = Math.hypot(dx, dy) || 1;
+        // 順時針外法線 (dy, -dx)
+        const nx = dy / segLen, ny = -dx / segLen;
+        const bulge = segLen * 0.42;
+        if (i === 0) ctx.moveTo(p1.x, p1.y);
+        ctx.quadraticCurveTo(mx + nx * bulge, my + ny * bulge, p2.x, p2.y);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawMarkupItem(ctx, item) {
+      if (!item) return;
+      ctx.save();
+      ctx.strokeStyle = item.color;
+      ctx.fillStyle = item.color;
+      ctx.lineWidth = item.width;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (item.type === 'pen') {
+        const pts = item.points || [];
+        if (pts.length === 1) {
+          ctx.beginPath();
+          ctx.arc(pts[0].x, pts[0].y, item.width * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (pts.length > 1) {
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          ctx.stroke();
+        }
+      } else if (item.type === 'arrow') {
+        const dx = item.x2 - item.x1, dy = item.y2 - item.y1;
+        const len = Math.hypot(dx, dy);
+        if (len > 3) {
+          const angle = Math.atan2(dy, dx);
+          const headLen = Math.max(14, item.width * 4.2);
+          const shaftEndX = item.x2 - Math.cos(angle) * (headLen * 0.72);
+          const shaftEndY = item.y2 - Math.sin(angle) * (headLen * 0.72);
+          ctx.beginPath();
+          ctx.moveTo(item.x1, item.y1);
+          ctx.lineTo(shaftEndX, shaftEndY);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(item.x2, item.y2);
+          ctx.lineTo(item.x2 - headLen * Math.cos(angle - Math.PI / 6.5), item.y2 - headLen * Math.sin(angle - Math.PI / 6.5));
+          ctx.lineTo(item.x2 - headLen * Math.cos(angle + Math.PI / 6.5), item.y2 - headLen * Math.sin(angle + Math.PI / 6.5));
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (item.type === 'cloud') {
+        drawMarkupCloud(ctx, item.x1, item.y1, item.x2, item.y2, item.color, item.width);
+      } else if (item.type === 'text' && item.text) {
+        const fontSize = Math.max(18, Math.round(item.width * 5.2));
+        ctx.font = `600 ${fontSize}px system-ui, -apple-system, "Microsoft JhengHei", sans-serif`;
+        ctx.textBaseline = 'top';
+        ctx.lineWidth = Math.max(3, fontSize * 0.14);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.strokeText(item.text, item.x, item.y);
+        ctx.fillStyle = item.color;
+        ctx.fillText(item.text, item.x, item.y);
+      }
+      ctx.restore();
+    }
+
+    function renderMarkupCanvas(hideSelection = false) {
+      if (!markupCanvas || !markupCtx || !markupBaseImage) return;
+      markupCtx.clearRect(0, 0, markupCanvas.width, markupCanvas.height);
+      markupCtx.drawImage(markupBaseImage, 0, 0, markupCanvas.width, markupCanvas.height);
+      markupItems.forEach((it) => drawMarkupItem(markupCtx, it));
+      if (markupDraft) drawMarkupItem(markupCtx, markupDraft);
+      if (!hideSelection && markupSelectedIndices.size > 0) {
+        markupCtx.save();
+        markupCtx.strokeStyle = '#0284c7';
+        markupCtx.lineWidth = Math.max(2, markupCanvas.width * 0.0018);
+        markupCtx.setLineDash([8, 5]);
+        markupSelectedIndices.forEach((idx) => {
+          const item = markupItems[idx];
+          if (!item) return;
+          const b = getMarkupItemBounds(markupCtx, item);
+          if (b) markupCtx.strokeRect(b.x, b.y, b.w, b.h);
+        });
+        markupCtx.restore();
+      }
+      if (!hideSelection && markupMarqueeStart && markupMarqueeEnd) {
+        const x = Math.min(markupMarqueeStart.x, markupMarqueeEnd.x);
+        const y = Math.min(markupMarqueeStart.y, markupMarqueeEnd.y);
+        const w = Math.abs(markupMarqueeEnd.x - markupMarqueeStart.x);
+        const h = Math.abs(markupMarqueeEnd.y - markupMarqueeStart.y);
+        const isCrossing = markupMarqueeEnd.x < markupMarqueeStart.x;
+        markupCtx.save();
+        markupCtx.fillStyle = isCrossing ? 'rgba(34, 197, 94, 0.14)' : 'rgba(2, 132, 199, 0.14)';
+        markupCtx.strokeStyle = isCrossing ? '#16a34a' : '#0284c7';
+        markupCtx.lineWidth = Math.max(1.5, markupCanvas.width * 0.0014);
+        if (isCrossing) markupCtx.setLineDash([8, 5]);
+        markupCtx.fillRect(x, y, w, h);
+        markupCtx.strokeRect(x, y, w, h);
+        markupCtx.restore();
+      }
+    }
+
+    function getMarkupCanvasPoint(e) {
+      const rect = markupCanvas.getBoundingClientRect();
+      const scaleX = markupCanvas.width / Math.max(rect.width, 1);
+      const scaleY = markupCanvas.height / Math.max(rect.height, 1);
+      return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY,
+        scaleX,
+        scaleY
+      };
+    }
+
+    function commitMarkupTextInput() {
+      if (!markupTextInput || !markupPendingTextPt) return;
+      const text = markupTextInput.value.trim();
+      const pt = markupPendingTextPt;
+      cancelMarkupTextInput();
+      if (!text) return;
+      pushMarkupUndoSnapshot();
+      markupItems.push({
+        type: 'text',
+        x: pt.x,
+        y: pt.y,
+        text,
+        color: markupColor,
+        width: markupWidth * pt.strokeScale
+      });
+      markupSelectedIndices.clear();
+      syncMarkupButtons();
+      renderMarkupCanvas();
+    }
+
+    markupToolBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        closeMarkupPopovers();
+        commitMarkupTextInput();
+        markupTool = btn.dataset.markupTool || 'pen';
+        if (markupTool !== 'select') markupSelectedIndices.clear();
+        markupToolBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+        if (markupCanvas) {
+          markupCanvas.style.cursor = markupTool === 'text' ? 'text' : (markupTool === 'select' ? 'default' : 'crosshair');
+        }
+        syncMarkupButtons();
+        renderMarkupCanvas();
+      });
+    });
+
+    btnMarkupColor?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !markupColorPopover?.classList.contains('is-open');
+      closeMarkupPopovers();
+      if (willOpen) markupColorPopover?.classList.add('is-open');
+    });
+
+    function setMarkupColor(hex) {
+      markupColor = hex;
+      if (markupColorDot) markupColorDot.style.backgroundColor = hex;
+      if (markupCustomColor) markupCustomColor.value = hex;
+      markupSwatchBtns.forEach((b) => b.classList.toggle('is-selected', b.dataset.markupColor?.toLowerCase() === hex.toLowerCase()));
+    }
+    markupSwatchBtns.forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setMarkupColor(b.dataset.markupColor);
+        closeMarkupPopovers();
+      });
+    });
+    markupCustomColor?.addEventListener('input', (e) => {
+      setMarkupColor(e.target.value);
+    });
+
+    btnMarkupWidth?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !markupWidthPopover?.classList.contains('is-open');
+      closeMarkupPopovers();
+      if (willOpen) markupWidthPopover?.classList.add('is-open');
+    });
+    markupWidthOpts.forEach((opt) => {
+      opt.addEventListener('click', (e) => {
+        e.stopPropagation();
+        markupWidth = parseFloat(opt.dataset.markupWidth) || 4.5;
+        markupWidthOpts.forEach((o) => o.classList.toggle('is-selected', o === opt));
+        closeMarkupPopovers();
+      });
+    });
+
+    btnMarkupUndo?.addEventListener('click', () => {
+      closeMarkupPopovers();
+      cancelMarkupTextInput();
+      if (markupUndoStack.length === 0) return;
+      markupRedoStack.push(cloneMarkupItems(markupItems));
+      markupItems = markupUndoStack.pop();
+      markupSelectedIndices.clear();
+      syncMarkupButtons();
+      renderMarkupCanvas();
+    });
+
+    btnMarkupRedo?.addEventListener('click', () => {
+      closeMarkupPopovers();
+      cancelMarkupTextInput();
+      if (markupRedoStack.length === 0) return;
+      markupUndoStack.push(cloneMarkupItems(markupItems));
+      markupItems = markupRedoStack.pop();
+      markupSelectedIndices.clear();
+      syncMarkupButtons();
+      renderMarkupCanvas();
+    });
+
+    btnMarkupClear?.addEventListener('click', () => {
+      closeMarkupPopovers();
+      cancelMarkupTextInput();
+      if (markupSelectedIndices.size > 0) {
+        deleteSelectedMarkupItems();
+        return;
+      }
+      if (markupItems.length === 0) return;
+      pushMarkupUndoSnapshot();
+      markupItems = [];
+      markupSelectedIndices.clear();
+      syncMarkupButtons();
+      renderMarkupCanvas();
+    });
+
+    markupCanvas?.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      closeMarkupPopovers();
+      if (markupTool === 'select') {
+        commitMarkupTextInput();
+        const pt = getMarkupCanvasPoint(e);
+        const isMulti = e.ctrlKey || e.metaKey || e.shiftKey;
+        let hitIdx = -1;
+        for (let i = markupItems.length - 1; i >= 0; i--) {
+          if (hitTestMarkupItem(markupCtx, markupItems[i], pt.x, pt.y)) {
+            hitIdx = i;
+            break;
+          }
+        }
+        if (hitIdx >= 0) {
+          if (isMulti) {
+            if (markupSelectedIndices.has(hitIdx)) markupSelectedIndices.delete(hitIdx);
+            else markupSelectedIndices.add(hitIdx);
+          } else if (!markupSelectedIndices.has(hitIdx)) {
+            markupSelectedIndices.clear();
+            markupSelectedIndices.add(hitIdx);
+          }
+          if (markupSelectedIndices.size > 0) {
+            markupCanvas.setPointerCapture(e.pointerId);
+            markupDraggingSelect = true;
+            markupDragLastPt = { x: pt.x, y: pt.y };
+            markupDragSnapshot = cloneMarkupItems(markupItems);
+            markupDragMoved = false;
+            markupCanvas.style.cursor = 'grabbing';
+          }
+        } else {
+          if (!isMulti) markupSelectedIndices.clear();
+          markupCanvas.setPointerCapture(e.pointerId);
+          markupMarqueeStart = { x: pt.x, y: pt.y };
+          markupMarqueeEnd = { x: pt.x, y: pt.y };
+          markupMarqueeAdditive = isMulti;
+        }
+        syncMarkupButtons();
+        renderMarkupCanvas();
+        return;
+      }
+      if (markupTool === 'text') {
+        if (markupPendingTextPt) {
+          commitMarkupTextInput();
+          return;
+        }
+        const pt = getMarkupCanvasPoint(e);
+        const stageRect = markupStage.getBoundingClientRect();
+        const strokeScale = Math.max(1, (pt.scaleX + pt.scaleY) * 0.5);
+        markupPendingTextPt = { x: pt.x, y: pt.y, strokeScale };
+        if (markupTextInput) {
+          markupTextInput.style.left = `${Math.max(8, Math.min(stageRect.width - 150, e.clientX - stageRect.left))}px`;
+          markupTextInput.style.top = `${Math.max(8, Math.min(stageRect.height - 40, e.clientY - stageRect.top - 10))}px`;
+          markupTextInput.style.color = markupColor;
+          markupTextInput.style.fontSize = `${Math.max(14, Math.round(markupWidth * 3.6))}px`;
+          markupTextInput.style.display = 'block';
+          markupTextInput.value = '';
+          setTimeout(() => markupTextInput.focus(), 0);
+        }
+        return;
+      }
+
+      commitMarkupTextInput();
+      markupCanvas.setPointerCapture(e.pointerId);
+      const pt = getMarkupCanvasPoint(e);
+      const strokeScale = Math.max(1, (pt.scaleX + pt.scaleY) * 0.5);
+      const scaledWidth = markupWidth * strokeScale;
+      markupDrawing = true;
+      if (markupTool === 'pen') {
+        markupDraft = { type: 'pen', points: [{ x: pt.x, y: pt.y }], color: markupColor, width: scaledWidth };
+      } else {
+        markupDraft = { type: markupTool, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y, color: markupColor, width: scaledWidth };
+      }
+      renderMarkupCanvas();
+    });
+
+    markupCanvas?.addEventListener('pointermove', (e) => {
+      if (markupMarqueeStart) {
+        const pt = getMarkupCanvasPoint(e);
+        markupMarqueeEnd = { x: pt.x, y: pt.y };
+        renderMarkupCanvas();
+        return;
+      }
+      if (markupDraggingSelect && markupSelectedIndices.size > 0 && markupDragLastPt) {
+        const pt = getMarkupCanvasPoint(e);
+        const dx = pt.x - markupDragLastPt.x;
+        const dy = pt.y - markupDragLastPt.y;
+        if (Math.hypot(dx, dy) > 0.5) {
+          markupSelectedIndices.forEach((idx) => {
+            if (markupItems[idx]) translateMarkupItem(markupItems[idx], dx, dy);
+          });
+          markupDragLastPt = { x: pt.x, y: pt.y };
+          markupDragMoved = true;
+          renderMarkupCanvas();
+        }
+        return;
+      }
+      if (!markupDrawing || !markupDraft) return;
+      const pt = getMarkupCanvasPoint(e);
+      if (markupDraft.type === 'pen') {
+        markupDraft.points.push({ x: pt.x, y: pt.y });
+      } else {
+        markupDraft.x2 = pt.x;
+        markupDraft.y2 = pt.y;
+      }
+      renderMarkupCanvas();
+    });
+
+    function finishMarkupStroke() {
+      if (markupMarqueeStart && markupMarqueeEnd) {
+        const x = Math.min(markupMarqueeStart.x, markupMarqueeEnd.x);
+        const y = Math.min(markupMarqueeStart.y, markupMarqueeEnd.y);
+        const w = Math.abs(markupMarqueeEnd.x - markupMarqueeStart.x);
+        const h = Math.abs(markupMarqueeEnd.y - markupMarqueeStart.y);
+        const isCrossing = markupMarqueeEnd.x < markupMarqueeStart.x;
+        const marquee = { x, y, w, h };
+        if (w > 4 || h > 4) {
+          if (!markupMarqueeAdditive) markupSelectedIndices.clear();
+          markupItems.forEach((item, idx) => {
+            const b = getMarkupItemBounds(markupCtx, item);
+            if (!b) return;
+            const matched = isCrossing ? rectIntersectsRect(marquee, b) : rectContainsRect(marquee, b);
+            if (matched) markupSelectedIndices.add(idx);
+          });
+        }
+        markupMarqueeStart = null;
+        markupMarqueeEnd = null;
+        markupMarqueeAdditive = false;
+        syncMarkupButtons();
+        renderMarkupCanvas();
+        return;
+      }
+      if (markupDraggingSelect) {
+        markupDraggingSelect = false;
+        if (markupDragMoved && markupDragSnapshot) {
+          pushMarkupUndoSnapshot(markupDragSnapshot);
+          syncMarkupButtons();
+        }
+        markupDragLastPt = null;
+        markupDragSnapshot = null;
+        markupDragMoved = false;
+        if (markupCanvas) markupCanvas.style.cursor = 'default';
+        return;
+      }
+      if (!markupDrawing || !markupDraft) return;
+      markupDrawing = false;
+      const finished = markupDraft;
+      markupDraft = null;
+      const isValid = finished.type === 'pen'
+        ? finished.points.length > 0
+        : Math.hypot((finished.x2 || 0) - (finished.x1 || 0), (finished.y2 || 0) - (finished.y1 || 0)) > 4;
+      if (isValid) {
+        pushMarkupUndoSnapshot();
+        markupItems.push(finished);
+        markupSelectedIndices.clear();
+        syncMarkupButtons();
+      }
+      renderMarkupCanvas();
+    }
+    markupCanvas?.addEventListener('pointerup', finishMarkupStroke);
+    markupCanvas?.addEventListener('pointercancel', finishMarkupStroke);
+
+    markupTextInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitMarkupTextInput();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        cancelMarkupTextInput();
+      }
+    });
+    markupTextInput?.addEventListener('blur', () => {
+      commitMarkupTextInput();
+    });
+
+    exportModal?.addEventListener('click', (e) => {
+      if (!e.target.closest('#btn-markup-color') && !e.target.closest('#markup-color-popover')
+        && !e.target.closest('#btn-markup-width') && !e.target.closest('#markup-width-popover')) {
+        closeMarkupPopovers();
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!exportModal || exportModal.classList.contains('hidden')) return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
+        e.preventDefault();
+        if (markupItems.length > 0) {
+          markupSelectedIndices = new Set(markupItems.map((_, idx) => idx));
+          if (markupTool !== 'select') {
+            markupTool = 'select';
+            markupToolBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.markupTool === 'select'));
+            if (markupCanvas) markupCanvas.style.cursor = 'default';
+          }
+          syncMarkupButtons();
+          renderMarkupCanvas();
+        }
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && markupSelectedIndices.size > 0) {
+        e.preventDefault();
+        deleteSelectedMarkupItems();
+      }
+    });
+
     btnShot?.addEventListener('click', () => {
       renderer.render(scene, activeCamera);
       const url = renderer.domElement.toDataURL('image/png');
       if (exportPreviewImg) exportPreviewImg.src = url;
+      markupItems = [];
+      markupUndoStack = [];
+      markupRedoStack = [];
+      markupSelectedIndices.clear();
+      markupMarqueeStart = null;
+      markupMarqueeEnd = null;
+      markupDraft = null;
+      markupDrawing = false;
+      markupDraggingSelect = false;
+      cancelMarkupTextInput();
+      closeMarkupPopovers();
+      syncMarkupButtons();
+      const img = new Image();
+      img.onload = () => {
+        markupBaseImage = img;
+        if (markupCanvas) {
+          markupCanvas.width = img.naturalWidth || renderer.domElement.width;
+          markupCanvas.height = img.naturalHeight || renderer.domElement.height;
+        }
+        renderMarkupCanvas();
+      };
+      img.src = url;
       exportModal?.classList.remove('hidden');
       exportModal?.classList.add('flex');
     });
     btnExportClose?.addEventListener('click', () => {
+      cancelMarkupTextInput();
+      closeMarkupPopovers();
       exportModal?.classList.add('hidden');
       exportModal?.classList.remove('flex');
     });
     btnExportDownload?.addEventListener('click', () => {
-      if (!exportPreviewImg?.src) return;
+      commitMarkupTextInput();
+      renderMarkupCanvas(true);
+      const dataUrl = markupCanvas ? markupCanvas.toDataURL('image/png') : exportPreviewImg?.src;
+      renderMarkupCanvas(false);
+      if (!dataUrl) return;
       const a = document.createElement('a');
-      a.href = exportPreviewImg.src;
+      a.href = dataUrl;
       a.download = `${getActiveTabName() || 'snapshot'}.png`;
       a.click();
     });
     btnExportCopy?.addEventListener('click', async () => {
       try {
-        if (!exportPreviewImg?.src) return;
-        const blob = await (await fetch(exportPreviewImg.src)).blob();
+        commitMarkupTextInput();
+        renderMarkupCanvas(true);
+        const dataUrl = markupCanvas ? markupCanvas.toDataURL('image/png') : exportPreviewImg?.src;
+        renderMarkupCanvas(false);
+        if (!dataUrl) return;
+        const blob = await (await fetch(dataUrl)).blob();
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         showToast('已複製截圖到剪貼簿');
       } catch {
