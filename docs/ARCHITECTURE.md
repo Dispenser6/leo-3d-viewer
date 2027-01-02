@@ -92,7 +92,7 @@ flowchart LR
 ```
 
 ### 關鍵渲染與場景掛載點（L2892–L3188）
-- **雙相機切換**：預設 `projectionMode = 'ortho'`（`activeCamera = orthoCamera`）；目前 `setProjectionMode(mode)`（L5407）僅同步更新 `controls.object` 與 `transformControl.camera`，**尚未同步 `rotateControl.camera`**（已知潛在缺口：切換至透視模式使用旋轉環時須留意或補齊同步）。
+- **雙相機切換**：預設 `projectionMode = 'ortho'`（`activeCamera = orthoCamera`）；`setProjectionMode(mode)`（L5407）同步更新 `controls.object`、`transformControl.camera` 與 `rotateControl.camera`。
 - **主場景 `scene` 內固定子樹**（L3050–L3063）：
   - `modelGroup`（當前分頁模型根群組，切分頁時由 `switchTab()` 替換）
   - `movePivot`（平移／旋轉共用樞紐 `THREE.Object3D`，其內掛載 `rotateGuideGroup`（L2860–L2890，三色旋轉輔助軸＋灰球，於 `clearMoveSelection()` / `syncMovePivot()` 動態切換顯隱））、`transformControl`、`rotateControl`
@@ -130,7 +130,7 @@ flowchart LR
 
 > **實碼備註（避免 AI 誤判）**：
 > 1. `showPartQuickMenu`（L2370）與其相關按鈕事件（`pqmPin`/`pqmTrans`/`pqmIso`/`pqmHide`）已定義，但目前實碼中無畫布右鍵呼叫點；若未來要接上右鍵快顯選單，需注意與 `OrbitControls` 右鍵平移（`RIGHT: THREE.MOUSE.PAN`）的衝突。
-> 2. L8541 Toast 提示「已選取標註（再點一下或按 Delete 可刪除）」，但實碼目前未綁定 `Delete` 鍵的 `keydown` 監聽器；且因 `pointerdown`（L8222）已立即呼叫 `setSelectedAnnotation(ann)`，放開時 `releaseSectionDrag`（L8539）檢查 `selectedAnnotation === ann` 會成立，故**不拖曳直接單擊標註即會當場刪除**（或可點 `#btn-measure-clear` 刪除已選標註）。
+> 2. 量測標註採兩段式刪除：首次單擊選取標註並提示「已選取標註（再點一下或按 Delete 可刪除）」，再次單擊已選取標註或按 `Delete` / `Backspace`（已排除輸入框焦點）即刪除該標註。
 
 ---
 
@@ -154,7 +154,7 @@ flowchart LR
 | `colorPopoverStage` | L1574 | `'mode'` | `showColorStage` | `positionColorPopover`, 配色按鈕 | 否（面板關閉） |
 | `isolatedMesh` | L2488 | `null` | 零組件面板孤立鈕, `pqmIso`, `switchTab` | `rebuildPartsList`, 孤立切換 | **是（歸 `null`）** |
 | `highlightedMesh` | L2489 | `null` | `selectPart`, `switchTab` | `applyStyleToMesh`, `pointerup` 點空白 | **是（歸 `null`）** |
-| `deletedMeshes` | L2490 | `[]` | 零組件刪除／清空／還原鈕 | `updateRestoreButton` | 否（⚠️ 注意：切分頁未清空） |
+| `deletedMeshes` | L2490 | `[]` | 零組件刪除／清空／還原鈕、`switchTab` | `updateRestoreButton` | **每分頁獨立存取**（`group.userData.deletedMeshes`） |
 | `occtInstancePromise` | L1740 | `null` | `getOcctInstance` | `importCadFile` | 否（全域單例快取） |
 
 #### B. 視角、投影、ViewCube、視圖選擇器與基準面（18 個）
@@ -293,6 +293,7 @@ flowchart LR
 | 欄位 | 類型／用途 | 寫入點 | 讀取／依賴方 |
 |---|---|---|---|
 | `colorMode` | `'original' \| 'multi' \| 'mono'`：分頁個別配色記憶 | `createTab`, `switchTab` (L6938) | `switchTab` 切回還原配色 |
+| `deletedMeshes` | `Array<{ mesh, parent }>`：分頁個別已刪除零件還原清單 | `switchTab` | `switchTab` 切回還原清單與「還原」按鈕計數 |
 | `hasOriginalColors` | `boolean`：此模型是否具備檔案原色 | `buildGroupFromOcctResult` (L2180) | `modelHasOriginalColors`, `importCadFile`, `switchTab`, `setColorMode` |
 | `originalColorCount` | `number`：偵測到含原色之零件數 | `buildGroupFromOcctResult` (L2181) | 診斷與匯入統計 |
 
@@ -397,9 +398,9 @@ flowchart TD
    - `clearMeasure()`、`clearRefPlaneSelection()`、`clearExplodeLines()`
    - `datumPlanesEnabled = false` + `syncDatumToggleUI()`
 3. **依新 `modelGroup` 重建**：`ExplodeSystem.captureBaseTransforms()`、`applyStyleAll()`、`syncColorModeUI()`、`rebuildPartsList()`、`renderTabs()`、`fitCameraToModel()`、`updateClipPlane()`，以及（若 `viewSelectorEnabled` 開著）`rebuildViewSelector3D()`。
-- **已知缺口提醒（改動時請注意防雷）**：
-  1. `switchTab()` 本身**不會**呼叫 `exitOtherFunctions()`，僅在使用者點擊 `#tabs-list`、`#btn-open` 或 `#btn-tab-add` 時由 capture 監聽器先觸發 `exitOtherFunctions()`；若是從桌面**拖曳匯入**（`window` `drop` → `importCadFile` → `createTab` → `switchTab`），會繞過 `exitOtherFunctions()` 而保留 `sectionEnabled` / `measureEnabled` / `moveEnabled`。
-  2. `deletedMeshes`（L2490）與 `moveGhostMap` / `moveGhostGroup`（L2850–L2851）目前均為全域結構且未在 `switchTab()` 內依分頁隔離或清除，切換分頁後再進入移動模式或點「還原」時有跨分頁殘留風險。
+- **已補強之分頁隔離**：
+  1. 桌面拖曳匯入（`window` `drop`）於呼叫 `importCadFile` 前會先執行 `exitOtherFunctions(null)`，與按鈕開檔／切分頁一致，不殘留 `sectionEnabled` / `measureEnabled` / `moveEnabled`。
+  2. `deletedMeshes` 於 `switchTab()` 依分頁存取至 `group.userData.deletedMeshes` 並同步 `updateRestoreButton()`；`moveGhostMap` / `moveGhostGroup` 於 `switchTab()` 透過 `clearMoveGhosts()` 清理，避免跨分頁殘留。
 
 ---
 
@@ -432,7 +433,8 @@ flowchart TD
 | `Space` | **🔒 LOCKED（禁止更動）** | 切換 3D 視圖選擇器（`setViewSelectorEnabled(!viewSelectorEnabled)`），無修飾鍵時觸發 | 焦點在 `INPUT`/`TEXTAREA`/`SELECT`/`contentEditable` 時不觸發 | L8566–L8575 |
 | `Escape` | **🔒 LOCKED（禁止更動）** | 當 `viewSelectorEnabled` 開啟時關閉 3D 視圖選擇器 | 同上 | L8576–L8580 |
 | `Ctrl+7` / `Cmd+7` | **🔒 LOCKED（禁止更動）** | 切換至等角視圖（`dir = (1, 0.85, 1)`，支援主鍵盤 `Digit7` 與數字鍵盤 `Numpad7`），關閉視角下拉選單並顯示 Toast | 同上（且 `!e.altKey`） | L8582–L8593 |
-| `F` / `f` | 一般 | 視角歸位全覽（`fitCameraToModel()`） | 焦點在 `INPUT`/`TEXTAREA`/`contentEditable` 時不觸發 | L9033–L9038 |
+| `F` / `f` | 一般 | 視角歸位全覽（`fitCameraToModel()`） | 焦點在 `INPUT`/`TEXTAREA`/`SELECT`/`contentEditable` 時不觸發 | L9033 |
+| `Delete` / `Backspace` | 一般 | 刪除目前選取的量測標註（`selectedAnnotation` 非空時） | 焦點在 `INPUT`/`TEXTAREA`/`SELECT`/`contentEditable` 時不觸發 | L9033 |
 
 ### 6.2 滑鼠與觸控手勢
 

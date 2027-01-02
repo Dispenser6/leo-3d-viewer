@@ -209,7 +209,7 @@
     .bg-white { background-color: #ffffff; }
     .bg-white\/90 { background-color: rgba(255, 255, 255, 0.9); }
     .bg-white\/95 { background-color: rgba(255, 255, 255, 0.95); }
-    .bg-cadBg { background-color: #F4F4F4; }
+    .bg-cadBg { background-color: #E6E8EB; }
     .bg-cadAccent { background-color: #005B7F; }
     .bg-cadAccent\/10 { background-color: rgba(0, 91, 127, 0.1); }
     .bg-cadAccentSoft { background-color: #E6F1F5; }
@@ -2339,6 +2339,7 @@
       dropOverlay?.classList.add('hidden');
       dropOverlay?.classList.remove('flex');
       const file = e.dataTransfer.files[0];
+      exitOtherFunctions(null);
       await importCadFile(file);
     });
 
@@ -2897,7 +2898,7 @@
     let pendingEmptyClick = false;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xF4F4F4);
+    scene.background = new THREE.Color(0xE6E8EB);
 
     const initW = container?.clientWidth || window.innerWidth || 1280;
     const initH = container?.clientHeight || window.innerHeight || 720;
@@ -5416,6 +5417,7 @@
       activeCamera.lookAt(controls.target);
       controls.object = activeCamera;
       transformControl.camera = activeCamera;
+      rotateControl.camera = activeCamera;
       controls.update();
 
       const isOrtho = projectionMode === 'ortho';
@@ -6363,7 +6365,7 @@
       });
     }
 
-    function applyHomeFromMovedIfNeeded() {
+    function clearMoveGhosts() {
       moveGhostMap.forEach((g) => {
         moveGhostGroup.remove(g);
         g.traverse((obj) => {
@@ -6379,6 +6381,10 @@
         });
       });
       moveGhostMap.clear();
+    }
+
+    function applyHomeFromMovedIfNeeded() {
+      clearMoveGhosts();
       ExplodeSystem.captureBaseTransforms();
       ExplodeSystem.invalidate();
     }
@@ -6935,7 +6941,10 @@
       // 配色模式跟著分頁走：切回來還是離開前那個模式，
       // 不會 A 檔切多色、B 檔標籤跟著跳。
       const prevTab = tabs.find((t) => t.id === activeTabId);
-      if (prevTab && prevTab.id !== id) prevTab.group.userData.colorMode = colorMode;
+      if (prevTab && prevTab.id !== id) {
+        prevTab.group.userData.colorMode = colorMode;
+        prevTab.group.userData.deletedMeshes = deletedMeshes;
+      }
       ExplodeSystem.resetImmediately();
       ExplodeSystem.invalidate();
       explodeEnabled = false;
@@ -6948,14 +6957,17 @@
       scene.add(modelGroup);
       if (target.group.userData.colorMode) colorMode = target.group.userData.colorMode;
       if (colorMode === 'original' && !modelHasOriginalColors()) colorMode = 'multi';
+      deletedMeshes = Array.isArray(target.group.userData.deletedMeshes) ? target.group.userData.deletedMeshes : [];
       ExplodeSystem.captureBaseTransforms();
       isolatedMesh = null;
       highlightedMesh = null;
       transformControl.detach();
       clearMoveSelection();
+      clearMoveGhosts();
       clearMeasure();
       clearRefPlaneSelection();
       clearExplodeLines();
+      updateRestoreButton();
       // 開啟／切換檔案時基準面常態隱藏，需要時自行打開。
       datumPlanesEnabled = false;
       syncDatumToggleUI();
@@ -8220,6 +8232,9 @@
         if (labelHits.length > 0) {
           const sprite = labelHits[0].object;
           const ann = sprite?.userData?.annotation || null;
+          if (sprite?.userData) {
+            sprite.userData._wasSelectedOnDown = Boolean(ann && selectedAnnotation === ann);
+          }
           setSelectedAnnotation(ann);
           draggingMeasureLabel = sprite;
           measureLabelDragMoved = false;
@@ -8535,11 +8550,15 @@
         renderer.domElement.style.cursor = '';
         if (!wasMoved) {
           const ann = releasedSprite?.userData?.annotation || null;
-          if (ann && selectedAnnotation === ann) {
+          const wasAlreadySelected = Boolean(releasedSprite?.userData?._wasSelectedOnDown);
+          if (releasedSprite?.userData) delete releasedSprite.userData._wasSelectedOnDown;
+          if (ann && wasAlreadySelected && selectedAnnotation === ann) {
             deleteSelectedAnnotation();
-          } else {
+          } else if (ann) {
             showToast('已選取標註（再點一下或按 Delete 可刪除）');
           }
+        } else if (releasedSprite?.userData) {
+          delete releasedSprite.userData._wasSelectedOnDown;
         }
       }
       if (!isSectionPlaneDragging) {
@@ -9031,10 +9050,14 @@
       }
     });
     window.addEventListener('keydown', (e) => {
-      if (e.key !== 'f' && e.key !== 'F') return;
       const t = e.target;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-      fitCameraToModel();
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if (e.key === 'f' || e.key === 'F') {
+        fitCameraToModel();
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedAnnotation) {
+        e.preventDefault();
+        deleteSelectedAnnotation();
+      }
     });
     let lastTwoFingerTapAt = 0;
     let twoFingerStartAt = 0;
