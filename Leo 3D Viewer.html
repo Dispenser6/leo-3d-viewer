@@ -9587,6 +9587,8 @@
     let markupMarqueeEnd = null;
     let markupMarqueeAdditive = false;
     let markupPendingTextPt = null;
+    let markupEditingTextIndex = -1;
+    let markupDirty = false;
     let markupView = { scale: 1, panX: 0, panY: 0 };
     let markupPanning = false;
     let markupPanLastClient = null;
@@ -9621,10 +9623,36 @@
         : { ...it }));
     }
 
+    function captureMarkupState() {
+      return {
+        items: cloneMarkupItems(markupItems),
+        baseImg: markupBaseImage,
+        width: markupCanvas ? markupCanvas.width : 0,
+        height: markupCanvas ? markupCanvas.height : 0
+      };
+    }
+
+    function restoreMarkupState(state) {
+      if (!state) return;
+      markupItems = cloneMarkupItems(state.items || []);
+      if (state.baseImg && state.baseImg !== markupBaseImage && markupCanvas) {
+        markupBaseImage = state.baseImg;
+        markupCanvas.width = state.width || state.baseImg.naturalWidth;
+        markupCanvas.height = state.height || state.baseImg.naturalHeight;
+        markupView = { scale: 1, panX: 0, panY: 0 };
+        syncMarkupZoomLabel();
+      }
+      markupSelectedIndices.clear();
+      clearMarkupCrop();
+      syncMarkupButtons();
+      renderMarkupCanvas();
+    }
+
     function pushMarkupUndoSnapshot(snapshot) {
-      markupUndoStack.push(snapshot || cloneMarkupItems(markupItems));
+      markupUndoStack.push(snapshot || captureMarkupState());
       if (markupUndoStack.length > 50) markupUndoStack.shift();
       markupRedoStack = [];
+      markupDirty = true;
     }
 
     function closeMarkupPopovers() {
@@ -9638,6 +9666,7 @@
       markupTextInput.style.display = 'none';
       markupTextInput.value = '';
       markupPendingTextPt = null;
+      markupEditingTextIndex = -1;
     }
 
     function syncMarkupButtons() {
@@ -10112,11 +10141,22 @@
     }
 
     function commitMarkupTextInput() {
-      if (!markupTextInput || !markupPendingTextPt) return;
+      if (!markupTextInput || (!markupPendingTextPt && markupEditingTextIndex < 0)) return;
       const text = markupTextInput.value.trim();
       const pt = markupPendingTextPt;
+      const editIdx = markupEditingTextIndex;
       cancelMarkupTextInput();
-      if (!text) return;
+      if (editIdx >= 0 && editIdx < markupItems.length) {
+        if (!text) return;
+        if (markupItems[editIdx].text !== text) {
+          pushMarkupUndoSnapshot();
+          markupItems[editIdx].text = text;
+          syncMarkupButtons();
+          renderMarkupCanvas();
+        }
+        return;
+      }
+      if (!text || !pt) return;
       pushMarkupUndoSnapshot();
       markupItems.push({
         type: 'text',
@@ -10180,21 +10220,29 @@
       if (willOpen) markupColorPopover?.classList.add('is-open');
     });
 
-    function setMarkupColor(hex) {
+    function setMarkupColor(hex, applyToSelected = true) {
       markupColor = hex;
       if (markupColorDot) markupColorDot.style.backgroundColor = hex;
       if (markupCustomColor) markupCustomColor.value = hex;
       markupSwatchBtns.forEach((b) => b.classList.toggle('is-selected', b.dataset.markupColor?.toLowerCase() === hex.toLowerCase()));
+      if (applyToSelected && markupSelectedIndices.size > 0) {
+        pushMarkupUndoSnapshot();
+        markupSelectedIndices.forEach((idx) => {
+          if (markupItems[idx]) markupItems[idx].color = hex;
+        });
+        syncMarkupButtons();
+        renderMarkupCanvas();
+      }
     }
     markupSwatchBtns.forEach((b) => {
       b.addEventListener('click', (e) => {
         e.stopPropagation();
-        setMarkupColor(b.dataset.markupColor);
+        setMarkupColor(b.dataset.markupColor, true);
         closeMarkupPopovers();
       });
     });
     markupCustomColor?.addEventListener('input', (e) => {
-      setMarkupColor(e.target.value);
+      setMarkupColor(e.target.value, true);
     });
 
     btnMarkupWidth?.addEventListener('click', (e) => {
@@ -10208,6 +10256,15 @@
         e.stopPropagation();
         markupWidth = parseFloat(opt.dataset.markupWidth) || 4.5;
         markupWidthOpts.forEach((o) => o.classList.toggle('is-selected', o === opt));
+        if (markupSelectedIndices.size > 0) {
+          pushMarkupUndoSnapshot();
+          const cssScale = getMarkupCssScale();
+          markupSelectedIndices.forEach((idx) => {
+            if (markupItems[idx]) markupItems[idx].width = markupWidth * cssScale;
+          });
+          syncMarkupButtons();
+          renderMarkupCanvas();
+        }
         closeMarkupPopovers();
       });
     });
@@ -10216,22 +10273,16 @@
       closeMarkupPopovers();
       cancelMarkupTextInput();
       if (markupUndoStack.length === 0) return;
-      markupRedoStack.push(cloneMarkupItems(markupItems));
-      markupItems = markupUndoStack.pop();
-      markupSelectedIndices.clear();
-      syncMarkupButtons();
-      renderMarkupCanvas();
+      markupRedoStack.push(captureMarkupState());
+      restoreMarkupState(markupUndoStack.pop());
     });
 
     btnMarkupRedo?.addEventListener('click', () => {
       closeMarkupPopovers();
       cancelMarkupTextInput();
       if (markupRedoStack.length === 0) return;
-      markupUndoStack.push(cloneMarkupItems(markupItems));
-      markupItems = markupRedoStack.pop();
-      markupSelectedIndices.clear();
-      syncMarkupButtons();
-      renderMarkupCanvas();
+      markupUndoStack.push(captureMarkupState());
+      restoreMarkupState(markupRedoStack.pop());
     });
 
     btnMarkupClear?.addEventListener('click', () => {
@@ -10242,6 +10293,7 @@
         return;
       }
       if (markupItems.length === 0) return;
+      if (!window.confirm('確定要清除全部標記嗎？')) return;
       pushMarkupUndoSnapshot();
       markupItems = [];
       markupSelectedIndices.clear();
@@ -10284,19 +10336,18 @@
       const croppedUrl = off.toDataURL('image/png');
       const img = new Image();
       img.onload = () => {
+        pushMarkupUndoSnapshot();
         markupBaseImage = img;
         markupCanvas.width = sw;
         markupCanvas.height = sh;
         markupItems = [];
-        markupUndoStack = [];
-        markupRedoStack = [];
         markupSelectedIndices.clear();
         markupView = { scale: 1, panX: 0, panY: 0 };
         clearMarkupCrop();
         syncMarkupZoomLabel();
         syncMarkupButtons();
         renderMarkupCanvas();
-        showToast(`已裁切為 ${sw} × ${sh} px`);
+        showToast(`已裁切為 ${sw} × ${sh} px（可按退回復原）`);
       };
       img.src = croppedUrl;
     });
@@ -10304,7 +10355,8 @@
     markupCanvas?.addEventListener('wheel', (e) => {
       e.preventDefault();
       const raw = getMarkupCanvasRawPoint(e);
-      const factor = e.deltaY < 0 ? 1.12 : (1 / 1.12);
+      const clampedDelta = Math.max(-120, Math.min(120, e.deltaY));
+      const factor = Math.pow(1.08, -clampedDelta / 100);
       const nextScale = Math.max(0.3, Math.min(5, markupView.scale * factor));
       const wx = (raw.x - markupView.panX) / markupView.scale;
       const wy = (raw.y - markupView.panY) / markupView.scale;
@@ -10314,6 +10366,30 @@
       syncMarkupZoomLabel();
       renderMarkupCanvas();
     }, { passive: false });
+
+    markupCanvas?.addEventListener('dblclick', (e) => {
+      const pt = getMarkupCanvasPoint(e);
+      for (let i = markupItems.length - 1; i >= 0; i--) {
+        if (markupItems[i]?.type === 'text' && hitTestMarkupItem(markupCtx, markupItems[i], pt.x, pt.y)) {
+          const item = markupItems[i];
+          const stageRect = markupStage.getBoundingClientRect();
+          markupEditingTextIndex = i;
+          markupPendingTextPt = null;
+          if (markupTextInput) {
+            const maxLeft = Math.max(8, stageRect.width - 190);
+            const maxTop = Math.max(8, stageRect.height - 44);
+            markupTextInput.style.left = `${Math.max(8, Math.min(maxLeft, e.clientX - stageRect.left))}px`;
+            markupTextInput.style.top = `${Math.max(8, Math.min(maxTop, e.clientY - stageRect.top - 10))}px`;
+            markupTextInput.style.color = item.color || markupColor;
+            markupTextInput.style.fontSize = `${Math.max(14, Math.round(markupWidth * 3.6))}px`;
+            markupTextInput.style.display = 'block';
+            markupTextInput.value = item.text || '';
+            setTimeout(() => { markupTextInput.focus(); markupTextInput.select(); }, 0);
+          }
+          return;
+        }
+      }
+    });
 
     markupCanvas?.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') {
@@ -10367,7 +10443,7 @@
         if (handleHit) {
           markupCanvas.setPointerCapture(e.pointerId);
           markupResizeHandle = handleHit;
-          markupDragSnapshot = cloneMarkupItems(markupItems);
+          markupDragSnapshot = captureMarkupState();
           markupDragMoved = false;
           markupCanvas.style.cursor = 'nwse-resize';
           renderMarkupCanvas();
@@ -10392,7 +10468,7 @@
             markupCanvas.setPointerCapture(e.pointerId);
             markupDraggingSelect = true;
             markupDragLastPt = { x: pt.x, y: pt.y };
-            markupDragSnapshot = cloneMarkupItems(markupItems);
+            markupDragSnapshot = captureMarkupState();
             markupDragMoved = false;
             markupCanvas.style.cursor = 'grabbing';
           }
@@ -10417,8 +10493,10 @@
         const strokeScale = Math.max(1, (pt.scaleX + pt.scaleY) * 0.5);
         markupPendingTextPt = { x: pt.x, y: pt.y, strokeScale };
         if (markupTextInput) {
-          markupTextInput.style.left = `${Math.max(8, Math.min(stageRect.width - 150, e.clientX - stageRect.left))}px`;
-          markupTextInput.style.top = `${Math.max(8, Math.min(stageRect.height - 40, e.clientY - stageRect.top - 10))}px`;
+          const maxLeft = Math.max(8, stageRect.width - 190);
+          const maxTop = Math.max(8, stageRect.height - 44);
+          markupTextInput.style.left = `${Math.max(8, Math.min(maxLeft, e.clientX - stageRect.left))}px`;
+          markupTextInput.style.top = `${Math.max(8, Math.min(maxTop, e.clientY - stageRect.top - 10))}px`;
           markupTextInput.style.color = markupColor;
           markupTextInput.style.fontSize = `${Math.max(14, Math.round(markupWidth * 3.6))}px`;
           markupTextInput.style.display = 'block';
@@ -10678,6 +10756,7 @@
       markupItems = [];
       markupUndoStack = [];
       markupRedoStack = [];
+      markupDirty = false;
       markupSelectedIndices.clear();
       markupMarqueeStart = null;
       markupMarqueeEnd = null;
@@ -10707,6 +10786,10 @@
       exportModal?.classList.add('flex');
     });
     btnExportClose?.addEventListener('click', () => {
+      commitMarkupTextInput();
+      if (markupDirty && markupItems.length > 0) {
+        if (!window.confirm('尚有未複製或未下載的標記，確定要關閉嗎？')) return;
+      }
       cancelMarkupTextInput();
       closeMarkupPopovers();
       exportModal?.classList.add('hidden');
@@ -10718,10 +10801,13 @@
       const dataUrl = markupCanvas ? markupCanvas.toDataURL('image/png') : exportPreviewImg?.src;
       renderMarkupCanvas(false);
       if (!dataUrl) return;
+      const fileName = `${getActiveTabName() || 'snapshot'}.png`;
       const a = document.createElement('a');
       a.href = dataUrl;
-      a.download = `${getActiveTabName() || 'snapshot'}.png`;
+      a.download = fileName;
       a.click();
+      markupDirty = false;
+      showToast(`已下載截圖：${fileName}`);
     });
     btnExportCopy?.addEventListener('click', async () => {
       try {
@@ -10732,6 +10818,7 @@
         if (!dataUrl) return;
         const blob = await (await fetch(dataUrl)).blob();
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        markupDirty = false;
         showToast('已複製截圖到剪貼簿');
       } catch {
         showToast('此環境不支援直接複製圖片，請改用下載 PNG');
