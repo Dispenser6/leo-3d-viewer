@@ -313,6 +313,7 @@ flowchart LR
 |---|---|---|---|
 | `leo_3d_viewer_dock_v1` | `initDockableBars` (L6450) | JSON 物件，依底部工具條 ID（`#move-bar`、`#section-bar`、`#explode-bar`、`#measure-bar`）記錄 `{ pinned, x, y, locked }` | 在控制條空白處**雙擊（`dblclick`）**解除釘選並清回預設排版 |
 | `leo_3d_viewer_aside_pos_v1` | `initDraggableAside` (L6752) | JSON 物件 `{ x, y, horizontal }`（拖到頂部自動轉橫向工具列） | 在左側工具列空白處**雙擊（`dblclick`）**還原至左側預設位置 |
+| `leo_3d_viewer_cursor_fx_v1` | `initCursorFx` | 字串 `'off' \| 'caliper' \| 'gear'`（機械互動游標模式記憶） | 點擊頂部 `#btn-cursor-fx` 切換回 `游標：關` |
 
 ---
 

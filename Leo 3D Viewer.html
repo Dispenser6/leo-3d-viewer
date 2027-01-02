@@ -1049,6 +1049,65 @@
       font-weight: 600;
       box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
     }
+
+    /* 互動游標特效層（完全不攔截滑鼠事件） */
+    #cursor-fx-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .cursor-fx-follower {
+      position: fixed;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+      will-change: transform;
+      display: none;
+    }
+    .cursor-fx-caliper {
+      width: 54px;
+      height: 36px;
+      filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.24));
+    }
+    .cursor-fx-caliper-jaw {
+      transition: transform 0.14s ease-out;
+    }
+    .cursor-fx-gear {
+      width: 40px;
+      height: 40px;
+      filter: drop-shadow(0 1px 3px rgba(15, 23, 42, 0.22));
+    }
+    @keyframes cursorParticleFloat {
+      0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.8); }
+      100% { opacity: 0; transform: translate(-50%, -150%) scale(1.15); }
+    }
+    .cursor-fx-particle {
+      position: fixed;
+      pointer-events: none;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #0f766e;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.9);
+      line-height: 1;
+      animation: cursorParticleFloat 0.65s ease-out forwards;
+      user-select: none;
+    }
+    @keyframes cursorTechRipple {
+      0% { opacity: 0.85; transform: translate(-50%, -50%) scale(0.45); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.9); }
+    }
+    .cursor-fx-ripple {
+      position: fixed;
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      border: 1.8px solid #0d9488;
+      pointer-events: none;
+      animation: cursorTechRipple 0.5s ease-out forwards;
+    }
   </style>
 </head>
 <body class="bg-cadBg text-slate-800 select-none">
@@ -1060,6 +1119,9 @@
       <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
       </svg>
+    </button>
+    <button id="btn-cursor-fx" type="button" title="切換機械互動游標（關閉 / 游標卡尺 / 嚙合齒輪）" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200/80 transition flex items-center gap-1">
+      <span id="cursor-fx-label">游標：關</span>
     </button>
   </header>
 
@@ -1774,6 +1836,9 @@
 
   <!-- Toast 提示 -->
   <div id="toast" class="fixed bottom-6 sm:bottom-8 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-800/90 text-white text-xs px-4 py-2 rounded-full shadow-lg pointer-events-none transition-opacity whitespace-nowrap"></div>
+
+  <!-- 互動游標特效層 -->
+  <div id="cursor-fx-layer" aria-hidden="true"></div>
 
   <!-- 配色膠囊：貼在左側配色按鈕旁的橫向膠囊浮層，不做大面板。
        打開先只出原色／多色／單色，點了立刻切換；點「多色」膠囊
@@ -10519,8 +10584,162 @@
       }
     });
 
+    function initCursorFx() {
+      const STORAGE_KEY = 'leo_3d_viewer_cursor_fx_v1';
+      const MODES = ['off', 'caliper', 'gear'];
+      const LABELS = { off: '游標：關', caliper: '📏 卡尺', gear: '⚙️ 齒輪' };
+      const GDT_SYMBOLS = ['Ø', '±', '⊥', '∥', '⌖', '◎', 'R'];
+      const layer = document.getElementById('cursor-fx-layer');
+      const btn = document.getElementById('btn-cursor-fx');
+      const label = document.getElementById('cursor-fx-label');
+      if (!layer || !btn) return;
+
+      const caliperEl = document.createElement('div');
+      caliperEl.className = 'cursor-fx-follower cursor-fx-caliper';
+      caliperEl.innerHTML = `<svg viewBox="0 0 56 36" width="54" height="36" fill="none">
+        <path d="M4 13H52V19H10L10 31L4 25Z" fill="#E2E8F0" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M4 13L4 5L8 9V13Z" fill="#CBD5E1" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M14 13V15.5M18 13V16.5M22 13V15.5M26 13V16.5M30 13V15.5M34 13V16.5M38 13V15.5M42 13V16.5M46 13V15.5" stroke="#475569" stroke-width="1"/>
+        <g id="cursor-caliper-jaw" class="cursor-fx-caliper-jaw">
+          <path d="M16 11H33V21H22L22 31L16 25Z" fill="#334155" stroke="#0F172A" stroke-width="1.3" stroke-linejoin="round"/>
+          <path d="M16 11L16 5L20 9V11Z" fill="#64748B" stroke="#0F172A" stroke-width="1.3" stroke-linejoin="round"/>
+          <rect x="20" y="13.2" width="10.5" height="5.2" rx="1" fill="#CCFBF1" stroke="#0D9488" stroke-width="0.9"/>
+          <path d="M22 15.8H28.5" stroke="#0F766E" stroke-width="1.2" stroke-linecap="round"/>
+        </g>
+      </svg>`;
+
+      const gearEl = document.createElement('div');
+      gearEl.className = 'cursor-fx-follower cursor-fx-gear';
+      gearEl.innerHTML = `<svg viewBox="0 0 40 40" width="40" height="40" fill="none">
+        <g id="cursor-gear-main" style="transform-origin:15px 16px;">
+          <circle cx="15" cy="16" r="7.5" fill="#E2E8F0" stroke="#334155" stroke-width="1.6"/>
+          <path d="M15 5.5V8M15 24V26.5M4.5 16H7M23 16H25.5M7.6 8.6L9.4 10.4M20.6 21.6L22.4 23.4M22.4 8.6L20.6 10.4M9.4 21.6L7.6 23.4" stroke="#334155" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="15" cy="16" r="3" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.5"/>
+        </g>
+        <g id="cursor-gear-sub" style="transform-origin:28.5px 26.5px;">
+          <circle cx="28.5" cy="26.5" r="5" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.4"/>
+          <path d="M28.5 19.5V21.5M28.5 31.5V33.5M21.5 26.5H23.5M33.5 26.5H35.5M23.6 21.6L25 23M32 30L33.4 31.4M33.4 21.6L32 23M25 30L23.6 31.4" stroke="#0F766E" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="28.5" cy="26.5" r="1.8" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.2"/>
+        </g>
+      </svg>`;
+
+      layer.appendChild(caliperEl);
+      layer.appendChild(gearEl);
+      const caliperJaw = caliperEl.querySelector('#cursor-caliper-jaw');
+      const gearMain = gearEl.querySelector('#cursor-gear-main');
+      const gearSub = gearEl.querySelector('#cursor-gear-sub');
+
+      let mode = 'off';
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (MODES.includes(saved)) mode = saved;
+      } catch {}
+
+      let targetX = -100, targetY = -100;
+      let curX = -100, curY = -100;
+      let gearAngle = 0;
+      let visible = false;
+      let pressed = false;
+      let rafId = null;
+
+      function updateUI() {
+        if (label) label.textContent = LABELS[mode] || LABELS.off;
+        const active = mode !== 'off';
+        btn.classList.toggle('bg-cadAccentSoft', active);
+        btn.classList.toggle('text-cadAccent', active);
+        btn.classList.toggle('border-teal-200', active);
+        caliperEl.style.display = (mode === 'caliper' && visible) ? 'block' : 'none';
+        gearEl.style.display = (mode === 'gear' && visible) ? 'block' : 'none';
+        if (active && !rafId) {
+          rafId = requestAnimationFrame(tick);
+        } else if (!active && rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      }
+
+      function tick() {
+        rafId = null;
+        if (mode === 'off') return;
+        const ease = mode === 'caliper' ? 0.2 : 0.24;
+        const dx = targetX - curX;
+        const dy = targetY - curY;
+        const speed = Math.hypot(dx, dy);
+        curX += dx * ease;
+        curY += dy * ease;
+
+        if (mode === 'caliper' && visible) {
+          const tilt = Math.max(-12, Math.min(12, dx * 0.35));
+          caliperEl.style.transform = `translate3d(${curX + 14}px, ${curY + 12}px, 0) rotate(${tilt.toFixed(1)}deg)`;
+          if (caliperJaw) {
+            const openPx = pressed ? -5 : Math.min(11, speed * 0.45);
+            caliperJaw.style.transform = `translateX(${openPx.toFixed(1)}px)`;
+          }
+        } else if (mode === 'gear' && visible) {
+          gearAngle += speed * 0.9;
+          const scale = pressed ? 0.9 : 1;
+          gearEl.style.transform = `translate3d(${curX + 10}px, ${curY + 10}px, 0) scale(${scale})`;
+          if (gearMain) gearMain.style.transform = `rotate(${gearAngle.toFixed(1)}deg)`;
+          if (gearSub) gearSub.style.transform = `rotate(${(-gearAngle * 1.5).toFixed(1)}deg)`;
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'touch' || mode === 'off') return;
+        targetX = e.clientX;
+        targetY = e.clientY;
+        if (!visible) {
+          curX = targetX;
+          curY = targetY;
+          visible = true;
+          updateUI();
+        }
+      }, { passive: true });
+
+      window.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch' || mode === 'off') return;
+        pressed = true;
+        if (mode === 'caliper') {
+          const p = document.createElement('span');
+          p.className = 'cursor-fx-particle';
+          p.textContent = GDT_SYMBOLS[Math.floor(Math.random() * GDT_SYMBOLS.length)];
+          p.style.left = `${e.clientX}px`;
+          p.style.top = `${e.clientY}px`;
+          layer.appendChild(p);
+          setTimeout(() => p.remove(), 680);
+        } else if (mode === 'gear') {
+          const r = document.createElement('span');
+          r.className = 'cursor-fx-ripple';
+          r.style.left = `${e.clientX}px`;
+          r.style.top = `${e.clientY}px`;
+          layer.appendChild(r);
+          setTimeout(() => r.remove(), 520);
+        }
+      }, { passive: true });
+
+      window.addEventListener('pointerup', () => { pressed = false; }, { passive: true });
+      window.addEventListener('pointercancel', () => { pressed = false; }, { passive: true });
+      document.addEventListener('mouseleave', () => {
+        visible = false;
+        caliperEl.style.display = 'none';
+        gearEl.style.display = 'none';
+      });
+
+      btn.addEventListener('click', () => {
+        const nextIdx = (MODES.indexOf(mode) + 1) % MODES.length;
+        mode = MODES[nextIdx];
+        try { localStorage.setItem(STORAGE_KEY, mode); } catch {}
+        updateUI();
+        showToast(`機械互動游標：${LABELS[mode]}`);
+      });
+
+      updateUI();
+    }
+
     initDockableBars();
     initDraggableAside();
+    initCursorFx();
     const demoGroup = createDemoModel();
     createTab('簡易機構示意', demoGroup);
     setProjectionMode('ortho');
