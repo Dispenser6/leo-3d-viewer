@@ -9799,6 +9799,12 @@
       ctx.restore();
     }
 
+    function getMarkupCssScale() {
+      if (!markupCanvas) return 1;
+      const rect = markupCanvas.getBoundingClientRect();
+      return markupCanvas.width / Math.max(rect.width, 1);
+    }
+
     function getMarkupResizeHandles(item) {
       if (!item) return [];
       if (MARKUP_LINE_TYPES.has(item.type)) {
@@ -9811,33 +9817,46 @@
         const minX = Math.min(item.x1, item.x2), maxX = Math.max(item.x1, item.x2);
         const minY = Math.min(item.y1, item.y2), maxY = Math.max(item.y1, item.y2);
         const midX = (minX + maxX) * 0.5, midY = (minY + maxY) * 0.5;
-        return [
+        const cssScale = getMarkupCssScale();
+        const cssW = (maxX - minX) / cssScale;
+        const cssH = (maxY - minY) / cssScale;
+        const corners = [
           { kind: 'nw', x: minX, y: minY },
-          { kind: 'n', x: midX, y: minY },
           { kind: 'ne', x: maxX, y: minY },
-          { kind: 'e', x: maxX, y: midY },
           { kind: 'se', x: maxX, y: maxY },
+          { kind: 'sw', x: minX, y: maxY }
+        ];
+        // 圖案在螢幕上較小時只留 4 個角點，避免 8 個點擠在一起不好抓
+        if (cssW < 90 || cssH < 90) return corners;
+        return [
+          ...corners,
+          { kind: 'n', x: midX, y: minY },
+          { kind: 'e', x: maxX, y: midY },
           { kind: 's', x: midX, y: maxY },
-          { kind: 'sw', x: minX, y: maxY },
           { kind: 'w', x: minX, y: midY }
         ];
       }
       return [];
     }
 
-    function hitTestMarkupHandle(pt) {
+    function hitTestMarkupHandle(pt, isTouch = false) {
       if (markupSelectedIndices.size !== 1) return null;
       const idx = [...markupSelectedIndices][0];
       const item = markupItems[idx];
       const handles = getMarkupResizeHandles(item);
       if (handles.length === 0) return null;
-      const tol = Math.max(16, markupCanvas.width * 0.022);
+      const cssScale = getMarkupCssScale();
+      const tol = (isTouch ? 26 : 14) * cssScale;
+      let best = null;
+      let bestDist = tol;
       for (const h of handles) {
-        if (Math.hypot(pt.x - h.x, pt.y - h.y) <= tol) {
-          return { idx, kind: h.kind };
+        const d = Math.hypot(pt.x - h.x, pt.y - h.y);
+        if (d <= bestDist) {
+          bestDist = d;
+          best = { idx, kind: h.kind };
         }
       }
-      return null;
+      return best;
     }
 
     function applyMarkupResize(item, kind, px, py) {
@@ -9877,16 +9896,20 @@
           const b = getMarkupItemBounds(markupCtx, item);
           if (b) markupCtx.strokeRect(b.x, b.y, b.w, b.h);
         });
-        // 單選圖案／線條時畫出可拖曳調整大小的控制點
+        // 單選圖案／線條時畫出可拖曳調整大小的控制點（依實際螢幕像素繪製，手機更好抓）
         if (markupSelectedIndices.size === 1) {
           const onlyIdx = [...markupSelectedIndices][0];
           const handles = getMarkupResizeHandles(markupItems[onlyIdx]);
-          const r = Math.max(6, markupCanvas.width * 0.0075);
+          const cssScale = getMarkupCssScale();
+          const isCoarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+          const baseR = (isCoarse ? 9 : 6.5) * cssScale;
           markupCtx.setLineDash([]);
-          markupCtx.fillStyle = '#ffffff';
-          markupCtx.strokeStyle = '#0284c7';
-          markupCtx.lineWidth = Math.max(2, markupCanvas.width * 0.0022);
           handles.forEach((h) => {
+            const isActive = markupResizeHandle && markupResizeHandle.idx === onlyIdx && markupResizeHandle.kind === h.kind;
+            const r = isActive ? baseR * 1.35 : baseR;
+            markupCtx.fillStyle = isActive ? '#0284c7' : '#ffffff';
+            markupCtx.strokeStyle = isActive ? '#ffffff' : '#0284c7';
+            markupCtx.lineWidth = (isActive ? 2.6 : 2.2) * cssScale;
             markupCtx.beginPath();
             markupCtx.arc(h.x, h.y, r, 0, Math.PI * 2);
             markupCtx.fill();
@@ -10067,13 +10090,14 @@
         const pt = getMarkupCanvasPoint(e);
         const isMulti = e.ctrlKey || e.metaKey || e.shiftKey;
         // 優先檢查是否點到單選圖案的縮放控制點
-        const handleHit = !isMulti ? hitTestMarkupHandle(pt) : null;
+        const handleHit = !isMulti ? hitTestMarkupHandle(pt, e.pointerType === 'touch') : null;
         if (handleHit) {
           markupCanvas.setPointerCapture(e.pointerId);
           markupResizeHandle = handleHit;
           markupDragSnapshot = cloneMarkupItems(markupItems);
           markupDragMoved = false;
           markupCanvas.style.cursor = 'nwse-resize';
+          renderMarkupCanvas();
           return;
         }
         let hitIdx = -1;
