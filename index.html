@@ -9480,6 +9480,7 @@
     let markupDragLastPt = null;
     let markupDragSnapshot = null;
     let markupDragMoved = false;
+    let markupResizeHandle = null; // { idx, kind: 'start'|'end'|'nw'|'n'|'ne'|'e'|'se'|'s'|'sw'|'w' }
     let markupMarqueeStart = null;
     let markupMarqueeEnd = null;
     let markupMarqueeAdditive = false;
@@ -9798,6 +9799,67 @@
       ctx.restore();
     }
 
+    function getMarkupResizeHandles(item) {
+      if (!item) return [];
+      if (MARKUP_LINE_TYPES.has(item.type)) {
+        return [
+          { kind: 'start', x: item.x1, y: item.y1 },
+          { kind: 'end', x: item.x2, y: item.y2 }
+        ];
+      }
+      if (MARKUP_BOX_TYPES.has(item.type)) {
+        const minX = Math.min(item.x1, item.x2), maxX = Math.max(item.x1, item.x2);
+        const minY = Math.min(item.y1, item.y2), maxY = Math.max(item.y1, item.y2);
+        const midX = (minX + maxX) * 0.5, midY = (minY + maxY) * 0.5;
+        return [
+          { kind: 'nw', x: minX, y: minY },
+          { kind: 'n', x: midX, y: minY },
+          { kind: 'ne', x: maxX, y: minY },
+          { kind: 'e', x: maxX, y: midY },
+          { kind: 'se', x: maxX, y: maxY },
+          { kind: 's', x: midX, y: maxY },
+          { kind: 'sw', x: minX, y: maxY },
+          { kind: 'w', x: minX, y: midY }
+        ];
+      }
+      return [];
+    }
+
+    function hitTestMarkupHandle(pt) {
+      if (markupSelectedIndices.size !== 1) return null;
+      const idx = [...markupSelectedIndices][0];
+      const item = markupItems[idx];
+      const handles = getMarkupResizeHandles(item);
+      if (handles.length === 0) return null;
+      const tol = Math.max(16, markupCanvas.width * 0.022);
+      for (const h of handles) {
+        if (Math.hypot(pt.x - h.x, pt.y - h.y) <= tol) {
+          return { idx, kind: h.kind };
+        }
+      }
+      return null;
+    }
+
+    function applyMarkupResize(item, kind, px, py) {
+      if (!item) return;
+      if (kind === 'start') {
+        item.x1 = px; item.y1 = py;
+        return;
+      }
+      if (kind === 'end') {
+        item.x2 = px; item.y2 = py;
+        return;
+      }
+      let minX = Math.min(item.x1, item.x2), maxX = Math.max(item.x1, item.x2);
+      let minY = Math.min(item.y1, item.y2), maxY = Math.max(item.y1, item.y2);
+      if (kind.includes('w')) minX = px;
+      if (kind.includes('e')) maxX = px;
+      if (kind.includes('n')) minY = py;
+      if (kind.includes('s')) maxY = py;
+      item.x1 = minX; item.y1 = minY;
+      item.x2 = maxX; item.y2 = maxY;
+    }
+
     function renderMarkupCanvas(hideSelection = false) {
       if (!markupCanvas || !markupCtx || !markupBaseImage) return;
       markupCtx.clearRect(0, 0, markupCanvas.width, markupCanvas.height);
@@ -9815,6 +9877,22 @@
           const b = getMarkupItemBounds(markupCtx, item);
           if (b) markupCtx.strokeRect(b.x, b.y, b.w, b.h);
         });
+        // 單選圖案／線條時畫出可拖曳調整大小的控制點
+        if (markupSelectedIndices.size === 1) {
+          const onlyIdx = [...markupSelectedIndices][0];
+          const handles = getMarkupResizeHandles(markupItems[onlyIdx]);
+          const r = Math.max(6, markupCanvas.width * 0.0075);
+          markupCtx.setLineDash([]);
+          markupCtx.fillStyle = '#ffffff';
+          markupCtx.strokeStyle = '#0284c7';
+          markupCtx.lineWidth = Math.max(2, markupCanvas.width * 0.0022);
+          handles.forEach((h) => {
+            markupCtx.beginPath();
+            markupCtx.arc(h.x, h.y, r, 0, Math.PI * 2);
+            markupCtx.fill();
+            markupCtx.stroke();
+          });
+        }
         markupCtx.restore();
       }
       if (!hideSelection && markupMarqueeStart && markupMarqueeEnd) {
@@ -9988,6 +10066,16 @@
         commitMarkupTextInput();
         const pt = getMarkupCanvasPoint(e);
         const isMulti = e.ctrlKey || e.metaKey || e.shiftKey;
+        // 優先檢查是否點到單選圖案的縮放控制點
+        const handleHit = !isMulti ? hitTestMarkupHandle(pt) : null;
+        if (handleHit) {
+          markupCanvas.setPointerCapture(e.pointerId);
+          markupResizeHandle = handleHit;
+          markupDragSnapshot = cloneMarkupItems(markupItems);
+          markupDragMoved = false;
+          markupCanvas.style.cursor = 'nwse-resize';
+          return;
+        }
         let hitIdx = -1;
         for (let i = markupItems.length - 1; i >= 0; i--) {
           if (hitTestMarkupItem(markupCtx, markupItems[i], pt.x, pt.y)) {
@@ -10058,6 +10146,16 @@
     });
 
     markupCanvas?.addEventListener('pointermove', (e) => {
+      if (markupResizeHandle) {
+        const pt = getMarkupCanvasPoint(e);
+        const item = markupItems[markupResizeHandle.idx];
+        if (item) {
+          applyMarkupResize(item, markupResizeHandle.kind, pt.x, pt.y);
+          markupDragMoved = true;
+          renderMarkupCanvas();
+        }
+        return;
+      }
       if (markupMarqueeStart) {
         const pt = getMarkupCanvasPoint(e);
         markupMarqueeEnd = { x: pt.x, y: pt.y };
@@ -10104,6 +10202,17 @@
     });
 
     function finishMarkupStroke() {
+      if (markupResizeHandle) {
+        markupResizeHandle = null;
+        if (markupDragMoved && markupDragSnapshot) {
+          pushMarkupUndoSnapshot(markupDragSnapshot);
+          syncMarkupButtons();
+        }
+        markupDragSnapshot = null;
+        markupDragMoved = false;
+        if (markupCanvas) markupCanvas.style.cursor = 'default';
+        return;
+      }
       if (markupMarqueeStart && markupMarqueeEnd) {
         const x = Math.min(markupMarqueeStart.x, markupMarqueeEnd.x);
         const y = Math.min(markupMarqueeStart.y, markupMarqueeEnd.y);
