@@ -1049,6 +1049,24 @@
       font-weight: 600;
       box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
     }
+    #markup-crop-actions {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 58;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(6px);
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.28);
+    }
+    #markup-crop-actions.is-open {
+      display: flex;
+    }
 
     /* 互動游標特效層（完全不攔截滑鼠事件） */
     #cursor-fx-layer {
@@ -1697,10 +1715,29 @@
       <div id="markup-stage" class="markup-stage">
         <canvas id="markup-canvas"></canvas>
         <input id="markup-text-input" type="text" placeholder="輸入標註文字，按 Enter 確認" />
+        <div id="markup-crop-actions">
+          <button type="button" id="btn-markup-crop-apply" class="px-3 py-1 text-xs font-medium text-white bg-cadAccent hover:bg-teal-800 rounded-full transition">套用裁切</button>
+          <button type="button" id="btn-markup-crop-cancel" class="px-3 py-1 text-xs font-medium text-slate-200 hover:text-white rounded-full transition">取消</button>
+        </div>
         <img id="export-preview-img" alt="截圖預覽" class="hidden" />
       </div>
 
       <div class="markup-toolbar">
+        <button type="button" data-markup-tool="pan" class="markup-btn" title="拖曳平移畫面（滾輪／雙指可縮放）">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2" />
+            <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2" />
+            <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8" />
+            <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+          </svg>
+          <span>移動</span>
+        </button>
+        <button type="button" data-markup-tool="crop" class="markup-btn" title="拉框裁切截圖區域">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" />
+          </svg>
+          <span>裁切</span>
+        </button>
         <button type="button" data-markup-tool="select" class="markup-btn" title="選取／移動／刪除單一標記">
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 3l14 8-6.5 1.8L10 19.5 5 3z" />
@@ -1829,6 +1866,12 @@
             <path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 0 0 0 12h3" />
           </svg>
           <span>重做</span>
+        </button>
+        <button type="button" id="btn-markup-reset-view" class="markup-btn" title="重設畫面縮放與位置 (100%)">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" />
+          </svg>
+          <span id="markup-zoom-label">100%</span>
         </button>
       </div>
     </div>
@@ -9447,6 +9490,11 @@
     const markupWidthPopover = document.getElementById('markup-width-popover');
     const btnMarkupUndo = document.getElementById('btn-markup-undo');
     const btnMarkupRedo = document.getElementById('btn-markup-redo');
+    const btnMarkupResetView = document.getElementById('btn-markup-reset-view');
+    const markupZoomLabel = document.getElementById('markup-zoom-label');
+    const markupCropActions = document.getElementById('markup-crop-actions');
+    const btnMarkupCropApply = document.getElementById('btn-markup-crop-apply');
+    const btnMarkupCropCancel = document.getElementById('btn-markup-crop-cancel');
     const btnMarkupShapes = document.getElementById('btn-markup-shapes');
     const markupShapesPopover = document.getElementById('markup-shapes-popover');
     const markupShapeOpts = document.querySelectorAll('[data-markup-shape]');
@@ -9477,6 +9525,33 @@
     let markupMarqueeEnd = null;
     let markupMarqueeAdditive = false;
     let markupPendingTextPt = null;
+    let markupView = { scale: 1, panX: 0, panY: 0 };
+    let markupPanning = false;
+    let markupPanLastClient = null;
+    let markupCropRect = null; // 畫布像素座標 { x, y, w, h }
+    let markupCropStart = null;
+    let markupCropDragging = false;
+    const markupActivePointers = new Map();
+    let markupPinchLast = null;
+
+    function syncMarkupZoomLabel() {
+      if (markupZoomLabel) {
+        markupZoomLabel.textContent = `${Math.round(markupView.scale * 100)}%`;
+      }
+    }
+
+    function clearMarkupCrop() {
+      markupCropRect = null;
+      markupCropStart = null;
+      markupCropDragging = false;
+      markupCropActions?.classList.remove('is-open');
+    }
+
+    function resetMarkupView() {
+      markupView = { scale: 1, panX: 0, panY: 0 };
+      syncMarkupZoomLabel();
+      renderMarkupCanvas();
+    }
 
     function cloneMarkupItems(list) {
       return list.map((it) => (it.type === 'pen'
@@ -9794,7 +9869,7 @@
     function getMarkupCssScale() {
       if (!markupCanvas) return 1;
       const rect = markupCanvas.getBoundingClientRect();
-      return markupCanvas.width / Math.max(rect.width, 1);
+      return (markupCanvas.width / Math.max(rect.width, 1)) / Math.max(markupView.scale, 0.1);
     }
 
     function getMarkupResizeHandles(item) {
@@ -9874,14 +9949,20 @@
     function renderMarkupCanvas(hideSelection = false) {
       if (!markupCanvas || !markupCtx || !markupBaseImage) return;
       markupCtx.clearRect(0, 0, markupCanvas.width, markupCanvas.height);
+      markupCtx.fillStyle = '#E6E8EB';
+      markupCtx.fillRect(0, 0, markupCanvas.width, markupCanvas.height);
+
+      markupCtx.save();
+      markupCtx.translate(markupView.panX, markupView.panY);
+      markupCtx.scale(markupView.scale, markupView.scale);
       markupCtx.drawImage(markupBaseImage, 0, 0, markupCanvas.width, markupCanvas.height);
       markupItems.forEach((it) => drawMarkupItem(markupCtx, it));
       if (markupDraft) drawMarkupItem(markupCtx, markupDraft);
       if (!hideSelection && markupSelectedIndices.size > 0) {
         markupCtx.save();
         markupCtx.strokeStyle = '#0284c7';
-        markupCtx.lineWidth = Math.max(2, markupCanvas.width * 0.0018);
-        markupCtx.setLineDash([8, 5]);
+        markupCtx.lineWidth = Math.max(2, markupCanvas.width * 0.0018) / markupView.scale;
+        markupCtx.setLineDash([8 / markupView.scale, 5 / markupView.scale]);
         markupSelectedIndices.forEach((idx) => {
           const item = markupItems[idx];
           if (!item) return;
@@ -9919,15 +10000,34 @@
         markupCtx.save();
         markupCtx.fillStyle = isCrossing ? 'rgba(34, 197, 94, 0.14)' : 'rgba(2, 132, 199, 0.14)';
         markupCtx.strokeStyle = isCrossing ? '#16a34a' : '#0284c7';
-        markupCtx.lineWidth = Math.max(1.5, markupCanvas.width * 0.0014);
-        if (isCrossing) markupCtx.setLineDash([8, 5]);
+        markupCtx.lineWidth = Math.max(1.5, markupCanvas.width * 0.0014) / markupView.scale;
+        if (isCrossing) markupCtx.setLineDash([8 / markupView.scale, 5 / markupView.scale]);
         markupCtx.fillRect(x, y, w, h);
+        markupCtx.strokeRect(x, y, w, h);
+        markupCtx.restore();
+      }
+      markupCtx.restore();
+
+      // 裁切框（畫布像素座標，不受縮放遮罩影響）
+      if (!hideSelection && markupCropRect && markupCropRect.w > 2 && markupCropRect.h > 2) {
+        const { x, y, w, h } = markupCropRect;
+        markupCtx.save();
+        markupCtx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+        markupCtx.beginPath();
+        markupCtx.rect(0, 0, markupCanvas.width, markupCanvas.height);
+        markupCtx.rect(x, y, w, h);
+        markupCtx.fill('evenodd');
+        markupCtx.strokeStyle = '#ffffff';
+        markupCtx.lineWidth = Math.max(2, markupCanvas.width * 0.0022);
+        markupCtx.strokeRect(x, y, w, h);
+        markupCtx.strokeStyle = '#0d9488';
+        markupCtx.setLineDash([8, 6]);
         markupCtx.strokeRect(x, y, w, h);
         markupCtx.restore();
       }
     }
 
-    function getMarkupCanvasPoint(e) {
+    function getMarkupCanvasRawPoint(e) {
       const rect = markupCanvas.getBoundingClientRect();
       const scaleX = markupCanvas.width / Math.max(rect.width, 1);
       const scaleY = markupCanvas.height / Math.max(rect.height, 1);
@@ -9936,6 +10036,16 @@
         y: (e.clientY - rect.top) * scaleY,
         scaleX,
         scaleY
+      };
+    }
+
+    function getMarkupCanvasPoint(e) {
+      const raw = getMarkupCanvasRawPoint(e);
+      return {
+        x: (raw.x - markupView.panX) / markupView.scale,
+        y: (raw.y - markupView.panY) / markupView.scale,
+        scaleX: raw.scaleX / markupView.scale,
+        scaleY: raw.scaleY / markupView.scale
       };
     }
 
@@ -9962,10 +10072,13 @@
     function setActiveMarkupTool(toolName, fromShapesMenu = false) {
       markupTool = toolName;
       if (markupTool !== 'select') markupSelectedIndices.clear();
+      if (markupTool !== 'crop') clearMarkupCrop();
       markupToolBtns.forEach((b) => b.classList.toggle('is-active', !fromShapesMenu && b.dataset.markupTool === toolName));
       btnMarkupShapes?.classList.toggle('is-active', fromShapesMenu);
       if (markupCanvas) {
-        markupCanvas.style.cursor = markupTool === 'text' ? 'text' : (markupTool === 'select' ? 'default' : 'crosshair');
+        markupCanvas.style.cursor = markupTool === 'text'
+          ? 'text'
+          : (markupTool === 'select' ? 'default' : (markupTool === 'pan' ? 'grab' : 'crosshair'));
       }
       syncMarkupButtons();
       renderMarkupCanvas();
@@ -10074,9 +10187,115 @@
       renderMarkupCanvas();
     });
 
+    btnMarkupResetView?.addEventListener('click', () => {
+      closeMarkupPopovers();
+      resetMarkupView();
+    });
+
+    btnMarkupCropCancel?.addEventListener('click', () => {
+      clearMarkupCrop();
+      renderMarkupCanvas();
+    });
+
+    btnMarkupCropApply?.addEventListener('click', () => {
+      if (!markupCanvas || !markupCropRect || markupCropRect.w < 10 || markupCropRect.h < 10) {
+        clearMarkupCrop();
+        renderMarkupCanvas();
+        return;
+      }
+      const { x, y, w, h } = markupCropRect;
+      const sx = Math.max(0, Math.round(x));
+      const sy = Math.max(0, Math.round(y));
+      const sw = Math.min(markupCanvas.width - sx, Math.round(w));
+      const sh = Math.min(markupCanvas.height - sy, Math.round(h));
+      if (sw < 10 || sh < 10) {
+        clearMarkupCrop();
+        renderMarkupCanvas();
+        return;
+      }
+      renderMarkupCanvas(true);
+      const off = document.createElement('canvas');
+      off.width = sw;
+      off.height = sh;
+      const offCtx = off.getContext('2d');
+      offCtx.drawImage(markupCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+      const croppedUrl = off.toDataURL('image/png');
+      const img = new Image();
+      img.onload = () => {
+        markupBaseImage = img;
+        markupCanvas.width = sw;
+        markupCanvas.height = sh;
+        markupItems = [];
+        markupUndoStack = [];
+        markupRedoStack = [];
+        markupSelectedIndices.clear();
+        markupView = { scale: 1, panX: 0, panY: 0 };
+        clearMarkupCrop();
+        syncMarkupZoomLabel();
+        syncMarkupButtons();
+        renderMarkupCanvas();
+        showToast(`已裁切為 ${sw} × ${sh} px`);
+      };
+      img.src = croppedUrl;
+    });
+
+    markupCanvas?.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const raw = getMarkupCanvasRawPoint(e);
+      const factor = e.deltaY < 0 ? 1.12 : (1 / 1.12);
+      const nextScale = Math.max(0.3, Math.min(5, markupView.scale * factor));
+      const wx = (raw.x - markupView.panX) / markupView.scale;
+      const wy = (raw.y - markupView.panY) / markupView.scale;
+      markupView.scale = nextScale;
+      markupView.panX = raw.x - wx * nextScale;
+      markupView.panY = raw.y - wy * nextScale;
+      syncMarkupZoomLabel();
+      renderMarkupCanvas();
+    }, { passive: false });
+
     markupCanvas?.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') {
+        markupActivePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (markupActivePointers.size === 2) {
+          // 雙指縮放＋平移：取消進行中的單指繪圖／裁切
+          markupDrawing = false;
+          markupDraft = null;
+          markupDraggingSelect = false;
+          markupResizeHandle = null;
+          markupCropDragging = false;
+          const pts = [...markupActivePointers.values()];
+          markupPinchLast = {
+            dist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y),
+            midX: (pts[0].x + pts[1].x) * 0.5,
+            midY: (pts[0].y + pts[1].y) * 0.5
+          };
+          renderMarkupCanvas();
+          return;
+        }
+      }
+      if (e.button === 1 || (markupTool === 'pan' && (e.button === 0 || e.pointerType !== 'mouse'))) {
+        e.preventDefault();
+        closeMarkupPopovers();
+        commitMarkupTextInput();
+        markupCanvas.setPointerCapture(e.pointerId);
+        markupPanning = true;
+        markupPanLastClient = { x: e.clientX, y: e.clientY };
+        markupCanvas.style.cursor = 'grabbing';
+        return;
+      }
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       closeMarkupPopovers();
+      if (markupTool === 'crop') {
+        commitMarkupTextInput();
+        const raw = getMarkupCanvasRawPoint(e);
+        markupCanvas.setPointerCapture(e.pointerId);
+        markupCropStart = { x: raw.x, y: raw.y };
+        markupCropRect = { x: raw.x, y: raw.y, w: 0, h: 0 };
+        markupCropDragging = true;
+        markupCropActions?.classList.remove('is-open');
+        renderMarkupCanvas();
+        return;
+      }
       if (markupTool === 'select') {
         commitMarkupTextInput();
         const pt = getMarkupCanvasPoint(e);
@@ -10162,6 +10381,51 @@
     });
 
     markupCanvas?.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' && markupActivePointers.has(e.pointerId)) {
+        markupActivePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (markupActivePointers.size === 2 && markupPinchLast) {
+          const pts = [...markupActivePointers.values()];
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          const midX = (pts[0].x + pts[1].x) * 0.5;
+          const midY = (pts[0].y + pts[1].y) * 0.5;
+          const rect = markupCanvas.getBoundingClientRect();
+          const scaleX = markupCanvas.width / Math.max(rect.width, 1);
+          const scaleY = markupCanvas.height / Math.max(rect.height, 1);
+          const rawMidX = (midX - rect.left) * scaleX;
+          const rawMidY = (midY - rect.top) * scaleY;
+          const ratio = dist / Math.max(markupPinchLast.dist, 1);
+          const nextScale = Math.max(0.3, Math.min(5, markupView.scale * ratio));
+          const wx = (rawMidX - markupView.panX) / markupView.scale;
+          const wy = (rawMidY - markupView.panY) / markupView.scale;
+          markupView.scale = nextScale;
+          markupView.panX = rawMidX - wx * nextScale + (midX - markupPinchLast.midX) * scaleX;
+          markupView.panY = rawMidY - wy * nextScale + (midY - markupPinchLast.midY) * scaleY;
+          markupPinchLast = { dist, midX, midY };
+          syncMarkupZoomLabel();
+          renderMarkupCanvas();
+          return;
+        }
+      }
+      if (markupPanning && markupPanLastClient) {
+        const rect = markupCanvas.getBoundingClientRect();
+        const scaleX = markupCanvas.width / Math.max(rect.width, 1);
+        const scaleY = markupCanvas.height / Math.max(rect.height, 1);
+        markupView.panX += (e.clientX - markupPanLastClient.x) * scaleX;
+        markupView.panY += (e.clientY - markupPanLastClient.y) * scaleY;
+        markupPanLastClient = { x: e.clientX, y: e.clientY };
+        renderMarkupCanvas();
+        return;
+      }
+      if (markupCropDragging && markupCropStart) {
+        const raw = getMarkupCanvasRawPoint(e);
+        const x = Math.max(0, Math.min(markupCropStart.x, raw.x));
+        const y = Math.max(0, Math.min(markupCropStart.y, raw.y));
+        const x2 = Math.min(markupCanvas.width, Math.max(markupCropStart.x, raw.x));
+        const y2 = Math.min(markupCanvas.height, Math.max(markupCropStart.y, raw.y));
+        markupCropRect = { x, y, w: x2 - x, h: y2 - y };
+        renderMarkupCanvas();
+        return;
+      }
       if (markupResizeHandle) {
         const pt = getMarkupCanvasPoint(e);
         const item = markupItems[markupResizeHandle.idx];
@@ -10217,7 +10481,27 @@
       renderMarkupCanvas();
     });
 
-    function finishMarkupStroke() {
+    function finishMarkupStroke(e) {
+      if (e && e.pointerType === 'touch') {
+        markupActivePointers.delete(e.pointerId);
+        if (markupActivePointers.size < 2) markupPinchLast = null;
+      }
+      if (markupPanning) {
+        markupPanning = false;
+        markupPanLastClient = null;
+        if (markupCanvas) markupCanvas.style.cursor = markupTool === 'pan' ? 'grab' : 'crosshair';
+        return;
+      }
+      if (markupCropDragging) {
+        markupCropDragging = false;
+        if (markupCropRect && markupCropRect.w > 12 && markupCropRect.h > 12) {
+          markupCropActions?.classList.add('is-open');
+        } else {
+          clearMarkupCrop();
+        }
+        renderMarkupCanvas();
+        return;
+      }
       if (markupResizeHandle) {
         markupResizeHandle = null;
         if (markupDragMoved && markupDragSnapshot) {
@@ -10335,6 +10619,12 @@
       markupSelectedIndices.clear();
       markupMarqueeStart = null;
       markupMarqueeEnd = null;
+      markupView = { scale: 1, panX: 0, panY: 0 };
+      markupPanning = false;
+      markupActivePointers.clear();
+      markupPinchLast = null;
+      clearMarkupCrop();
+      syncMarkupZoomLabel();
       markupDraft = null;
       markupDrawing = false;
       markupDraggingSelect = false;
